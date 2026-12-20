@@ -6,3 +6,5 @@ simulacao*.json*
 .vercel/
 node_modules/
 ranking*.json*
+Dados/
+Cassino-Femur.zip

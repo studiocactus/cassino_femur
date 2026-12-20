@@ -10,6 +10,12 @@ No Windows com Node.js 22 ou superior, execute **Abrir.cmd**. Em outros sistemas
 
 Mantenha o servidor ativo durante a live. Confirme o indicador de conexão no painel. O servidor combina o comando com a resposta do StreamElements por login em até cinco minutos. Usa os indicadores de inscrição da mensagem original. O placar começa vazio em ranking.json. Mudanças no texto do bot ou mensagens perdidas durante desconexões podem impedir a pontuação. O acesso anônimo depende da disponibilidade da Twitch. O sistema não envia mensagens ao chat.
 
+## Arquivos e inicialização no Windows
+
+Extraia o ZIP numa pasta permanente com permissão de escrita. Instale o Node.js 22 ou superior. Abra Abrir.cmd para iniciar ou reabrir o painel. Fechar o navegador mantém o servidor ativo. Encerrar.cmd interrompe o servidor desta pasta. InicioAutomatico.cmd ativa a inicialização ao entrar no Windows e desativa quando executado novamente.
+
+A pasta Dados contém ranking.json (estado da live), ranking.txt (classificação legível), simulacao.json (testes), arquivos mensais e Backup (estado anterior). Ao atualizar manualmente, feche o servidor, copie Dados para um lugar seguro e extraia os arquivos na mesma pasta. A cópia local não protege contra falha do disco. A primeira execução importa os JSON antigos da raiz quando disponíveis.
+
 ## Simulador separado
 
 Abra [Simulador](http://127.0.0.1:4174/?demo) para testar sem alterar o ranking da live.
@@ -36,9 +42,10 @@ Importe este repositório como projeto estático, preset Other, sem comando de b
 
 ## Antes da transmissão real
 
-A leitura real do chat funciona apenas no servidor local. Ainda faltam login administrativo, banco compartilhado, autenticação dos eventos, prevenção de duplicidades e integrações diretas com Worker, Twitch EventSub e LivePix. Não publique o servidor local na internet.
+A leitura real do chat funciona apenas no servidor local. Ainda faltam  autenticação dos eventos, prevenção de duplicidades e integrações diretas com Worker, Twitch EventSub e LivePix. Não publique o servidor local na internet.
 
 As regras de Bits e subs presenteados precisam de uma tabela de conversão. Estão planejados os eventos para inscritos na última semana do mês, com sorte para tomar 50% de outro participante e azar para transferir 25% ao último colocado. No relâmpago, a sorte permite trocar placares. Ainda é preciso definir arredondamento, empates e prazo de escolha do alvo.
 
 Execute `node --test test.cjs` para testar as regras do simulador.
+
 

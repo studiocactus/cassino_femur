@@ -3,7 +3,7 @@ const icons=[0,1,2,3,4].map(i=>"art/"+i+".png")
 const month=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'}).slice(0,7)
 const seed=['Dino','Gatãão','João','Didiiii','João de Barco','Riokão','Vic','Blackzera'].map((name,i)=>({name,score:[171,158,151,129,109,89,77,48][i],icon:i%5}))
 
-let db=read()?JSON.parse(read()):{month:month(),players:live?[]:seed,queue:[],history:[],cool:{}}
+const initial=read();let db=initial?JSON.parse(initial):{month:month(),players:live?[]:seed,queue:[],history:[],cool:{}}
 function save(){write(JSON.stringify(db))}
 function tick(now){
  let changed=false
@@ -48,11 +48,12 @@ function play({name,sub,mode,amount},now){
  save();return {icons:paid?null:icons,msg:db.queue.length>1?'Na fila • posição '+db.queue.length:'Rodada iniciada'}
 }
 
-return {play,state(now){
+return {play,save,state(now){
 tick(now)
 const e=db.queue[0]
 return {icons,players:db.players,history:db.history,month:db.month,pending:Math.max(0,db.queue.length-1),event:e&&{...e,age:now-e.start,value:e.total?e.value:null}}
 }}
 }
 if(typeof module!=='undefined')module.exports=createGame
+
 
