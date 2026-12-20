@@ -41,12 +41,14 @@ for(const n of [4,6,8,10,12,20]){
 }
 let previous='',active,offset
 function render(s){
+ if(['geral','resumo'].includes(obs))return broadcast(s)
  $('status').textContent=live?(s.connected?'●  Chat conectado · femo0':'○  Reconectando ao chat…'):local?'●  Simulação local':'●  Demo neste navegador'
  $('queue').textContent=s.pending?s.pending+' na fila':''
+ if(live&&s.pix) $('status').textContent+='   /   LivePix '+s.pix
  active=s.event
  if(active)offset=performance.now()-active.age
  const key=JSON.stringify([s.month,s.players,s.history])
- if(live&&!obs)queue.textContent=!s.event?'Aguardando trinca':s.pending+' na fila'
+ if(live&&!obs)$('queue').textContent=!s.event?'Aguardando trinca':s.pending+' na fila'
  if(previous===key)return
  previous=key
  const [year,m]=s.month.split('-')
@@ -58,17 +60,17 @@ function render(s){
  }).join('')
  $('list').innerHTML=s.players.slice(3,obs?10:undefined).map((p,i)=>'<div class="rank">'+(i+4)+'º '+avatar(p)+'<b>'+p.name+'</b><strong>'+p.score+'</strong></div>').join('')
  $('history').innerHTML=s.history.map(e=>'<div class="rank"><b>'+e.name+'</b>'+e.source+' · D'+e.sides+'<strong>+'+e.value+'</strong></div>').join('')||'Nenhuma rodada ainda.'
- if(!s.players.length)list.textContent='Aguardando o primeiro jackpot'
+ if(!s.players.length)$('list').textContent='Aguardando o primeiro jackpot'
 }
 async function poll(){
  try{render(await api())}catch{$('status').textContent='Desconectado'}
  setTimeout(poll,250)
 }
-poll()
+window.addEventListener("DOMContentLoaded",poll)
 let last=''
 function frame(){
  requestAnimationFrame(frame)
- if(obs==='ranking')return
+ if(['geral','resumo','ranking'].includes(obs))return
  const e=active||(!live&&!obs&&{name:'Dino',sides:20,source:'!cass • Sub',value:20,total:171,start:0})
  const t=active?performance.now()-offset:4000
  $('alert').hidden=!e||t<0||t>8500
@@ -78,12 +80,14 @@ function frame(){
  last=key
  $('who').textContent=e.name
  $('label').textContent=e.source+'  /  D'+e.sides
- $('detail').textContent=e.value?'Parabéns! Agora são '+e.total+' pts':e.source.startsWith('!')?'Trinca! Rolando o dado…':'Valeu pelo apoio! Rolando…'
+ $('detail').textContent=e.value?(e.effect||((e.value===e.sides?'Máximo!':e.value/e.sides<=.25?'O dado veio com sono!':'Parabéns!')+' · '+e.total+' pts')):e.source.startsWith('!')?'Trinca! Lá vem o dado…':'Valeu pelo apoio! Rolando…'
  $('points').textContent=e.value?'+'+e.value:''
  $('alert').animate([{opacity:0,transform:'translateX(-8%)'}, {opacity:1,transform:'none'}],300)
  }
  drawDie($('die'),e.sides,e.value||1,e.value?0:15*Math.pow(Math.max(0,1-t/3600),1.6)+.24)
 }
 frame()
+
+
 
 

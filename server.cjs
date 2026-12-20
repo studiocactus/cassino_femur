@@ -6,12 +6,12 @@ function loadGame(name,live){
  game.save()
  return game
 }
-let game,live,chat,icons
+let game,live,chat,icons,pix
 http.createServer(async(req,res)=>{
  res.setHeader('Cache-Control','no-store')
  try{
  const url=req.url.split('?')[0],now=Date.now()
- if(['/', '/app.js','/dice.js','/style.css','/game.js','/capa.png',...icons.map(i=>'/'+i)].includes(url)){
+ if(['/', '/app.js','/broadcast.js','/dice.js','/style.css','/game.js','/capa.png',...icons.map(i=>'/'+i)].includes(url)){
  const path=url==='/'?'index.html':url.slice(1)
  res.setHeader('Content-Type',path.endsWith('png')?'image/png':'text/'+(path.endsWith('js')?'javascript':path.split('.').pop())+'; charset=utf-8')
  return res.end(fs.readFileSync('public/'+path))
@@ -21,7 +21,7 @@ http.createServer(async(req,res)=>{
  let body='';for await(const chunk of req){body+=chunk;if(body.length>1024)throw Error()}
  game.state(Date.now());return res.end(JSON.stringify(game.play(JSON.parse(body),Date.now())))
  }
- if(url==='/live')return res.end(JSON.stringify({...live.state(now),connected:chat.connected}))
+ if(url==='/live')return res.end(JSON.stringify({...live.state(now),connected:chat.connected,pix:pix.state}))
  if(url!=='/state')throw Error()
  res.end(JSON.stringify(game.state(now)))
  }catch{res.writeHead(400);res.end('{}')}
@@ -29,9 +29,17 @@ http.createServer(async(req,res)=>{
  game=loadGame('simulacao',false)
  live=loadGame('ranking',true)
  icons=game.state(Date.now()).icons
- chat=require('./twitch.cjs').connect((event,now)=>{live.state(now);live.play(event,now)})
+ if(fs.existsSync('Dados/local.env'))process.loadEnvFile('Dados/local.env')
+ const award=(event,now)=>{
+ live.state(now)
+ live.play({...event,flash:Date.parse(process.env.RELAMPAGO_ATE)>now},now)
+ }
+ chat=require('./twitch.cjs').connect(award,live.command)
+ pix=require('./livepix.cjs').connect(award)
  setInterval(()=>{live.state(Date.now());game.state(Date.now())},250)
 })
+
+
 
 
 

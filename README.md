@@ -1,51 +1,35 @@
-![Cassino Fêmur](public/capa.png)
-
 # Cassino Fêmur
 
-O servidor local acompanha o chat público de femo0 em modo de leitura. Quando o StreamElements confirma uma trinca após !cass, o dado é lançado automaticamente e o ranking mensal é atualizado.
+![Cassino Fêmur](public/capa.png)
 
-## Uso ao vivo
+O PC do canal acompanha o chat público de femo0, mantém a fila de lançamentos e grava os pontos. O apresentador só precisa trocar de cena. O servidor continua ouvindo o chat com o navegador fechado. A Vercel pode hospedar a demonstração estática da pasta public. O placar real fica no Windows.
 
-No Windows com Node.js 22 ou superior, execute **Abrir.cmd**. Em outros sistemas, rode `node server.cjs` e abra [o painel](http://127.0.0.1:4174/). Sem dependências externas.
+## Uso local
 
-Mantenha o servidor ativo durante a live. Confirme o indicador de conexão no painel. O servidor combina o comando com a resposta do StreamElements por login em até cinco minutos. Usa os indicadores de inscrição da mensagem original. O placar começa vazio em ranking.json. Mudanças no texto do bot ou mensagens perdidas durante desconexões podem impedir a pontuação. O acesso anônimo depende da disponibilidade da Twitch. O sistema não envia mensagens ao chat.
+Extraia o ZIP em uma pasta permanente com permissão de escrita. Instale Node.js 22 ou superior e execute Abrir.cmd. Confirme a conexão no [painel](http://127.0.0.1:4174/). InicioAutomatico.cmd alterna o início ao entrar no Windows. Encerrar.cmd encerra o servidor desta pasta. Também é possível executar `node server.cjs`.
 
-## Arquivos e inicialização no Windows
+| Cena | Endereço no mesmo PC | Resolução |
+|---|---|---|
+| Alerta transparente de 8,5 s | http://127.0.0.1:4174/?obs=alerta | 1920 × 1080 |
+| Classificação geral com pódio e páginas de 12 a cada 10 s | http://127.0.0.1:4174/?obs=geral | 1920 × 1080 |
+| Top 3 por 8 s ao carregar e a cada 5 min | http://127.0.0.1:4174/?obs=resumo | 1920 × 1080 |
+| Top 10 lateral | http://127.0.0.1:4174/?obs=ranking | 460 × 900 |
 
-Extraia o ZIP numa pasta permanente com permissão de escrita. Instale o Node.js 22 ou superior. Abra Abrir.cmd para iniciar ou reabrir o painel. Fechar o navegador mantém o servidor ativo. Encerrar.cmd interrompe o servidor desta pasta. InicioAutomatico.cmd ativa a inicialização ao entrar no Windows e desativa quando executado novamente.
+Para alterar o intervalo do resumo, acrescente `&intervalo=120` em segundos, mínimo 20. Para testar, use o [simulador](http://127.0.0.1:4174/?demo) e seus links. O placar de teste é independente.
 
-A pasta Dados contém ranking.json (estado da live), ranking.txt (classificação legível), simulacao.json (testes), arquivos mensais e Backup (estado anterior). Ao atualizar manualmente, feche o servidor, copie Dados para um lugar seguro e extraia os arquivos na mesma pasta. A cópia local não protege contra falha do disco. A primeira execução importa os JSON antigos da raiz quando disponíveis.
+## Entradas automáticas
 
-## Simulador separado
+- O servidor combina !cass e o jackpot do StreamElements por login em até cinco minutos. O status do autor no comando determina D10 ou D20 para sub. Não há novo sorteio de trinca.
+- Um pacote Twitch identificado de 4, 6, 8, 10, 12 ou 20 subs dá um dado de igual número de faces ao presenteador. O gatilho é o aviso coletivo submysterygift com msg-param-mass-gift-count. Avisos por destinatário, presentes anônimos e pacotes de outros tamanhos são ignorados. Não há soma entre compras. Bits desativados.
+- LivePix opcional. Crie Dados/local.env com LIVEPIX_ID e LIVEPIX_SECRET, um por linha no formato CHAVE=valor, e reinicie. Use credenciais da conta do canal com escopo messages:read. Não envie esse arquivo para terceiros. A consulta a /v2/messages lê até 100 mensagens recentes a cada 5 segundos. Só aceita novas mensagens em BRL sem marcação de conteúdo, com nomes compatíveis e valores exatos de R$ 4, 6, 8, 10, 12 ou 20. A identificação Pix fica separada do login Twitch, pois o nome informado pelo doador não comprova a titularidade da conta. Homônimos Pix compartilham pontos.
+- Valide os formatos de eventos reais antes de uma competição. Acesso anônimo, mudanças no texto do bot, interrupções e eventos não entregues no chat podem causar perda de rodadas. Não há recuperação de eventos offline nem envio de mensagens ao chat.
 
-Abra [Simulador](http://127.0.0.1:4174/?demo) para testar sem alterar o ranking da live.
+## Últimos sete dias do mês em São Paulo
 
-1. Digite o nome do participante e marque Sub para D20 ou desmarque para D10.
-2. Clique em **Testar trinca** para garantir a vitória. **Jogar !cass** simula a chance de 10% e o intervalo de cinco minutos por nome, conforme a captura do Worker.
-3. Clique em um valor LivePix para simular uma contribuição de R$ 4, 6, 8, 10, 12 ou 20. O valor define a quantidade de faces. Cada lançamento soma de 1 até o número de faces.
-4. Dispare várias rodadas para ver a fila. O resultado aparece após 3,5 segundos e fica visível por mais cinco.
+Inscritos enviam `!sorte 7 13` antes de jogar. O primeiro número é sorte, o segundo azar. A primeira escolha válida do mês fica fixa, com dois números diferentes de 1 a 20. Só vale para trincas de inscritos.
 
-O painel exibe um exemplo do alerta quando ocioso. O OBS fica transparente até a próxima rodada. O ranking começa com dados ilustrativos. A simulação local salva os pontos em simulacao.json e arquiva o mês anterior na virada do mês em São Paulo. O histórico exibe as últimas 30 rodadas.
+Após somar o dado, sorte abre dois minutos para `!alvo @login` e transfere metade dos pontos do alvo Twitch. Para o relâmpago configure RELAMPAGO_ATE em Dados/local.env com data e hora ISO incluindo fuso, por exemplo 2026-12-30T22:00:00-03:00, e reinicie. Até o horário configurado a sorte permite trocar os placares em vez de transferir metade. Azar envia 25% ao outro participante com menos pontos, com desempate alfabético. Sem outro participante não há transferência. Frações são arredondadas para baixo.
 
-## OBS no mesmo computador
+## Dados
 
-Adicione duas fontes do tipo Navegador e mantenha o servidor aberto.
-
-| Fonte | URL | Tamanho |
-| --- | --- | --- |
-| Alerta | http://127.0.0.1:4174/?obs=alerta | 1920 × 1080 |
-| Top 10 | http://127.0.0.1:4174/?obs=ranking | 460 × 900 |
-
-## Vercel
-
-Importe este repositório como projeto estático, preset Other, sem comando de build, com saída em **public**. A demo usa o armazenamento local de cada navegador. Abas do mesmo perfil e origem compartilham os dados. O OBS e o navegador do administrador têm armazenamentos separados nessa versão online.
-
-## Antes da transmissão real
-
-A leitura real do chat funciona apenas no servidor local. Ainda faltam  autenticação dos eventos, prevenção de duplicidades e integrações diretas com Worker, Twitch EventSub e LivePix. Não publique o servidor local na internet.
-
-As regras de Bits e subs presenteados precisam de uma tabela de conversão. Estão planejados os eventos para inscritos na última semana do mês, com sorte para tomar 50% de outro participante e azar para transferir 25% ao último colocado. No relâmpago, a sorte permite trocar placares. Ainda é preciso definir arredondamento, empates e prazo de escolha do alvo.
-
-Execute `node --test test.cjs` para testar as regras do simulador.
-
-
+Dados/ranking.json contém estado, fila, escolhas, identificadores de contribuições e 30 lançamentos recentes. ranking.txt é uma exportação legível. simulacao.json é separado. O servidor arquiva o mês anterior e mantém o estado anterior em Dados/Backup. Faça cópia externa de Dados antes de atualizar. Não exponha o servidor à internet. Execute `node --test test.cjs` para testar as regras.

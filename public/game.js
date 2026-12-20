@@ -5,6 +5,53 @@ const seed=['Dino','Gatãão','João','Didiiii','João de Barco','Riokão','Vic'
 
 const initial=read();let db=initial?JSON.parse(initial):{month:month(),players:live?[]:seed,queue:[],history:[],cool:{}}
 function save(){write(JSON.stringify(db))}
+function special(now){
+ const [y,m,d]=new Date(now).toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'}).split('-').map(Number)
+ return d>new Date(Date.UTC(y,m,0)).getUTCDate()-7
+}
+function command(name,body,now){
+ tick(now)
+ if(!special(now))return
+ const key='@'+name.toLowerCase()
+ db.picks??={}
+ const pick=body.match(/^!sorte\s+(\d{1,2})\s+(\d{1,2})$/i)
+ if(pick&&!db.picks[key]){
+ const luck=Number(pick[1]),bad=Number(pick[2])
+ if(luck!==bad&&Math.min(luck,bad)>0&&Math.max(luck,bad)<=20){
+ db.picks[key]={luck,bad};save()
+ }
+ return
+ }
+ const target=body.match(/^!alvo\s+@?(\w{1,25})$/i)
+ const prize=db.prizes?.find(x=>x.key===key&&x.until>=now)
+ if(!target||!prize)return
+ const p=db.players.find(x=>x.name.toLowerCase()===name.toLowerCase())
+ const other=db.players.find(x=>x.name.toLowerCase()===target[1].toLowerCase())
+ if(!p||!other||p===other)return
+ if(prize.flash)[p.score,other.score]=[other.score,p.score]
+ else{
+ const amount=Math.floor(other.score/2)
+ p.score+=amount;other.score-=amount
+ }
+ db.prizes.splice(db.prizes.indexOf(prize),1)
+ db.players.sort((a,b)=>b.score-a.score)
+ save()
+}
+function applySpecial(e,p){
+ if(!e.pick)return
+ if(e.value===e.pick.bad){
+ const last=db.players.filter(x=>x!==p).sort((a,b)=>a.score-b.score||a.name.localeCompare(b.name))[0]
+ if(!last)return
+ const amount=Math.floor(p.score/4)
+ p.score-=amount;last.score+=amount
+ e.effect='Azar! '+amount+' pts para '+last.name
+ }else if(e.value===e.pick.luck){
+ db.prizes=(db.prizes||[]).filter(x=>x.until>=e.start+3500)
+ db.prizes.push({key:'@'+e.name.toLowerCase(),until:e.start+123500,flash:e.flash})
+ e.effect=(e.flash?'Troca':'Sorte')+'! !alvo @login em 2 min'
+ }
+}
+
 function tick(now){
  let changed=false
  if(db.month!==month()){
@@ -15,10 +62,12 @@ function tick(now){
  while(db.queue.length){
  const e=db.queue[0]
  if(now<e.start+3500)break
- if(!e.total){
+ if(e.total==null){
  let p=db.players.find(x=>x.name.toLowerCase()===e.name.toLowerCase())
  if(!p)db.players.push(p={name:e.name,score:0,icon:e.icons[0]})
- e.total=p.score+=e.value
+ p.score+=e.value
+ applySpecial(e,p)
+ e.total=p.score
  db.players.sort((a,b)=>b.score-a.score)
  db.history=[e,...db.history].slice(0,30)
  changed=true
@@ -28,11 +77,16 @@ function tick(now){
  }
  if(changed)save()
 }
-function play({name,sub,mode,amount},now){
+function play({name,sub,mode,amount,receipt,flash=false},now){
  if(typeof name!=='string'||!/^[\p{L}\d_ .-]{1,25}$/u.test(name)||!name.trim())throw Error()
  name=name.trim()
- const key='@'+name.toLowerCase(),paid=mode==='LivePix'
- if(!['LivePix','!cass','Trinca'].includes(mode)||paid&&![4,6,8,10,12,20].includes(amount))throw Error()
+ if(live&&mode==='LivePix')name='Pix · '+name
+ const key='@'+name.toLowerCase(),paid=mode==='LivePix'||mode==='Subs'
+ if(!(live&&mode==='Subs')&&!['LivePix','!cass','Trinca'].includes(mode)||paid&&![4,6,8,10,12,20].includes(amount))throw Error()
+  if(live&&paid){
+ if(!receipt||db.receipts?.includes(receipt))return
+ ;(db.receipts??=[]).push(receipt)
+ }
  let a=r(5),icons=[a,a,a]
  if(mode==='!cass'){
  let left=Math.ceil((db.cool[key]+300000-now)/1000)
@@ -44,16 +98,19 @@ function play({name,sub,mode,amount},now){
  }
  }
  const sides=paid?amount:sub?20:10
- db.queue.push({name,icons,sides,value:r(1,sides+1),source:paid?'LivePix • R$ '+amount:sub?'!cass • Sub':'!cass • Sem sub',start:Math.max(now,(db.queue.at(-1)?.start||0)+8700)})
+ const pick=!paid&&sub&&special(now)?db.picks?.[key]:undefined
+ db.queue.push({name,icons,sides,pick,flash,value:r(1,sides+1),source:mode==='Subs'?amount+' subs presenteados':paid?'LivePix • R$ '+amount:sub?'!cass • Sub':'!cass • Sem sub',start:Math.max(now,(db.queue.at(-1)?.start||0)+8700)})
  save();return {icons:paid?null:icons,msg:db.queue.length>1?'Na fila • posição '+db.queue.length:'Rodada iniciada'}
 }
 
-return {play,save,state(now){
+return {play,save,command,state(now){
 tick(now)
 const e=db.queue[0]
-return {icons,players:db.players,history:db.history,month:db.month,pending:Math.max(0,db.queue.length-1),event:e&&{...e,age:now-e.start,value:e.total?e.value:null}}
+return {icons,players:db.players,history:db.history,month:db.month,pending:Math.max(0,db.queue.length-1),event:e&&{...e,age:now-e.start,value:e.total!=null?e.value:null}}
 }}
 }
 if(typeof module!=='undefined')module.exports=createGame
+
+
 
 
