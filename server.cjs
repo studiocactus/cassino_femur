@@ -5,6 +5,12 @@ const game=require('./public/game.js')(()=>fs.existsSync(file)&&fs.readFileSync(
  const target=month?'simulacao-'+month+'.json':file
  fs.writeFileSync(target+'.tmp',data);fs.renameSync(target+'.tmp',target)
 },r)
+const live=require('./public/game.js')(()=>fs.existsSync('ranking.json')&&fs.readFileSync('ranking.json','utf8'),(data,month)=>{
+ const target=month?'ranking-'+month+'.json':'ranking.json'
+ fs.writeFileSync(target+'.tmp',data);fs.renameSync(target+'.tmp',target)
+},r,true)
+const chat=require('./twitch.cjs').connect((event,now)=>{live.state(now);live.play(event,now)})
+setInterval(()=>live.state(Date.now()),250)
 const {icons}=game.state(Date.now())
 setInterval(()=>game.state(Date.now()),150)
 http.createServer(async(req,res)=>{
@@ -21,9 +27,11 @@ http.createServer(async(req,res)=>{
  let body='';for await(const chunk of req){body+=chunk;if(body.length>1024)throw Error()}
  game.state(Date.now());return res.end(JSON.stringify(game.play(JSON.parse(body),Date.now())))
  }
+ if(url==='/live')return res.end(JSON.stringify({...live.state(now),connected:chat.connected}))
  if(url!=='/state')throw Error()
  res.end(JSON.stringify(game.state(now)))
  }catch{res.writeHead(400);res.end('{}')}
 }).listen(4174,'127.0.0.1')
+
 
 

@@ -1,9 +1,9 @@
-function createGame(read,write,r){
+function createGame(read,write,r,live=false){
 const icons=[0,1,2,3,4].map(i=>"art/"+i+".png")
 const month=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'}).slice(0,7)
 const seed=['Dino','Gatãão','João','Didiiii','João de Barco','Riokão','Vic','Blackzera'].map((name,i)=>({name,score:[171,158,151,129,109,89,77,48][i],icon:i%5}))
 
-let db=read()?JSON.parse(read()):{month:month(),players:seed,queue:[],history:[],cool:{}}
+let db=read()?JSON.parse(read()):{month:month(),players:live?[]:seed,queue:[],history:[],cool:{}}
 function save(){write(JSON.stringify(db))}
 function tick(now){
  let changed=false
@@ -29,7 +29,7 @@ function tick(now){
  if(changed)save()
 }
 function play({name,sub,mode,amount},now){
- if(typeof name!=='string'||!/^[\p{L}\d_ .-]{1,24}$/u.test(name)||!name.trim())throw Error()
+ if(typeof name!=='string'||!/^[\p{L}\d_ .-]{1,25}$/u.test(name)||!name.trim())throw Error()
  name=name.trim()
  const key='@'+name.toLowerCase(),paid=mode==='LivePix'
  if(!['LivePix','!cass','Trinca'].includes(mode)||paid&&![4,6,8,10,12,20].includes(amount))throw Error()
@@ -55,3 +55,4 @@ return {icons,players:db.players,history:db.history,month:db.month,pending:Math.
 }}
 }
 if(typeof module!=='undefined')module.exports=createGame
+

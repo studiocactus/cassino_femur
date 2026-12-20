@@ -5,3 +5,4 @@ simulacao*.json*
 .env*
 .vercel/
 node_modules/
+ranking*.json*

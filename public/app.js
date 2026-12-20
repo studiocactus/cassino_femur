@@ -1,13 +1,26 @@
 const $=id=>document.getElementById(id),obs=new URLSearchParams(location.search).get('obs')
 if(['alerta','ranking'].includes(obs))document.body.className=obs
 const local=location.hostname==='127.0.0.1'&&location.port==='4174'
+const live=local&&!new URLSearchParams(location.search).has('demo')
+if(live){
+ $('cass').closest('article').hidden=true
+ $('tag').textContent='TWITCH   /   FEMO0   •   !CASS'
+}else if(local){
+ document.querySelectorAll('a').forEach(a=>a.href+='&demo')
+}
+if(local){
+ const link=document.createElement('a')
+ link.href=live?'?demo':'/'
+ link.textContent=live?'Simulador':'Voltar ao chat'
+ document.querySelector('header').append(link)
+}
 const demo=()=>createGame(()=>localStorage.femur,(data,m='')=>localStorage['femur'+m]=data,(a,b)=>b?1+Math.floor(Math.random()*(b-1)):Math.floor(Math.random()*a))
 async function api(data){
  if(!local){
  const run=()=>{const g=demo(),now=Date.now(),state=g.state(now);return data?g.play(data,now):state}
  return navigator.locks?navigator.locks.request('femur',run):run()
  }
- const res=await fetch(data?'/play':'/state',data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{})
+ const res=await fetch(data?'/play':live?'/live':'/state',data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{})
  if(!res.ok)throw Error()
  return res.json()
 }
@@ -28,11 +41,12 @@ for(const n of [4,6,8,10,12,20]){
 }
 let previous='',active,offset
 function render(s){
- $('status').textContent=local?'●  Simulação local':'●  Demo neste navegador'
+ $('status').textContent=live?(s.connected?'●  Chat conectado · femo0':'○  Reconectando ao chat…'):local?'●  Simulação local':'●  Demo neste navegador'
  $('queue').textContent=s.pending?s.pending+' na fila':''
  active=s.event
  if(active)offset=performance.now()-active.age
  const key=JSON.stringify([s.month,s.players,s.history])
+ if(live&&!obs)queue.textContent=!s.event?'Aguardando trinca':s.pending+' na fila'
  if(previous===key)return
  previous=key
  const [year,m]=s.month.split('-')
@@ -44,6 +58,7 @@ function render(s){
  }).join('')
  $('list').innerHTML=s.players.slice(3,obs?10:undefined).map((p,i)=>'<div class="rank">'+(i+4)+'º '+avatar(p)+'<b>'+p.name+'</b><strong>'+p.score+'</strong></div>').join('')
  $('history').innerHTML=s.history.map(e=>'<div class="rank"><b>'+e.name+'</b>'+e.source+' · D'+e.sides+'<strong>+'+e.value+'</strong></div>').join('')||'Nenhuma rodada ainda.'
+ if(!s.players.length)list.textContent='Aguardando o primeiro jackpot'
 }
 async function poll(){
  try{render(await api())}catch{$('status').textContent='Desconectado'}
@@ -54,7 +69,7 @@ let last=''
 function frame(){
  requestAnimationFrame(frame)
  if(obs==='ranking')return
- const e=active||(!obs&&{name:'Dino',sides:20,source:'!cass • Sub',value:20,total:171,start:0})
+ const e=active||(!live&&!obs&&{name:'Dino',sides:20,source:'!cass • Sub',value:20,total:171,start:0})
  const t=active?performance.now()-offset:4000
  $('alert').hidden=!e||t<0||t>8500
  if($('alert').hidden)return
@@ -70,4 +85,5 @@ function frame(){
  drawDie($('die'),e.sides,e.value||1,e.value?0:15*Math.pow(Math.max(0,1-t/3600),1.6)+.24)
 }
 frame()
+
 
