@@ -1,0 +1,7 @@
+Arquivos/
+Documentação/
+simulacao*.json*
+*.tmp
+.env*
+.vercel/
+node_modules/

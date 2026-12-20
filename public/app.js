@@ -1,0 +1,73 @@
+const $=id=>document.getElementById(id),obs=new URLSearchParams(location.search).get('obs')
+if(['alerta','ranking'].includes(obs))document.body.className=obs
+const local=location.hostname==='127.0.0.1'&&location.port==='4174'
+const demo=()=>createGame(()=>localStorage.femur,(data,m='')=>localStorage['femur'+m]=data,(a,b)=>b?1+Math.floor(Math.random()*(b-1)):Math.floor(Math.random()*a))
+async function api(data){
+ if(!local){
+ const run=()=>{const g=demo(),now=Date.now(),state=g.state(now);return data?g.play(data,now):state}
+ return navigator.locks?navigator.locks.request('femur',run):run()
+ }
+ const res=await fetch(data?'/play':'/state',data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{})
+ if(!res.ok)throw Error()
+ return res.json()
+}
+async function play(mode,amount){
+ try{
+ const out=await api({name:$('name').value.trim(),sub:$('sub').checked,mode,amount})
+ $('feedback').textContent=out.msg
+ for(const i of out.icons||[]){const img=new Image();img.src='art/'+i+'.png';$('feedback').append(img)}
+ }catch{$('feedback').textContent='Confira o nome e a conexão.'}
+}
+$('logo').src='art/0.png'
+$('sub').onchange=()=> $('sub').nextSibling.textContent=$('sub').checked?' Sub · D20':' Sem sub · D10'
+$('cass').onclick=()=>play('!cass')
+$('win').onclick=()=>play('Trinca')
+for(const n of [4,6,8,10,12,20]){
+ const btn=document.createElement('button')
+ btn.textContent='R$ '+n;btn.onclick=()=>play('LivePix',n);$('pix').append(btn)
+}
+let previous='',active,offset
+function render(s){
+ $('status').textContent=local?'●  Simulação local':'●  Demo neste navegador'
+ $('queue').textContent=s.pending?s.pending+' na fila':''
+ active=s.event
+ if(active)offset=performance.now()-active.age
+ const key=JSON.stringify([s.month,s.players,s.history])
+ if(previous===key)return
+ previous=key
+ const [year,m]=s.month.split('-')
+ $('month').textContent='!CASS   /   '+new Date(+year,+m-1).toLocaleString('pt-BR',{month:'long',year:'numeric'})
+ const avatar=p=>'<img src="'+s.icons[p.icon]+'">'
+ $('podium').innerHTML=[1,0,2].map(i=>{
+ const p=s.players[i]
+ return p?'<div class="place p'+i+'">'+avatar(p)+'<small>'+(i+1)+'º</small><b>'+p.name+'</b><strong>'+p.score+'</strong></div>':''
+ }).join('')
+ $('list').innerHTML=s.players.slice(3,obs?10:undefined).map((p,i)=>'<div class="rank">'+(i+4)+'º '+avatar(p)+'<b>'+p.name+'</b><strong>'+p.score+'</strong></div>').join('')
+ $('history').innerHTML=s.history.map(e=>'<div class="rank"><b>'+e.name+'</b>'+e.source+' · D'+e.sides+'<strong>+'+e.value+'</strong></div>').join('')||'Nenhuma rodada ainda.'
+}
+async function poll(){
+ try{render(await api())}catch{$('status').textContent='Desconectado'}
+ setTimeout(poll,250)
+}
+poll()
+let last=''
+function frame(){
+ requestAnimationFrame(frame)
+ if(obs==='ranking')return
+ const e=active||(!obs&&{name:'Dino',sides:20,source:'!cass • Sub',value:20,total:171,start:0})
+ const t=active?performance.now()-offset:4000
+ $('alert').hidden=!e||t<0||t>8500
+ if($('alert').hidden)return
+ const key=e.start+'-'+e.value
+ if(last!==key){
+ last=key
+ $('who').textContent=e.name
+ $('label').textContent=e.source+'  /  D'+e.sides
+ $('detail').textContent=e.value?'Parabéns! Agora são '+e.total+' pts':e.source.startsWith('!')?'Trinca! Rolando o dado…':'Valeu pelo apoio! Rolando…'
+ $('points').textContent=e.value?'+'+e.value:''
+ $('alert').animate([{opacity:0,transform:'translateX(-8%)'}, {opacity:1,transform:'none'}],300)
+ }
+ drawDie($('die'),e.sides,e.value||1,e.value?0:15*Math.pow(Math.max(0,1-t/3600),1.6)+.24)
+}
+frame()
+
