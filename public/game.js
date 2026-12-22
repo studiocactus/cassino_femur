@@ -1,3 +1,24 @@
+function playerLogin(name){
+ return /^vau$/i.test(name)?'wallbavaria':name
+}
+function mergePlayers(db){
+ for(const list of [db.players,db.opening]){
+ if(!Array.isArray(list))continue
+ const old=list.find(p=>/^vau$/i.test(p.name))
+ if(!old)continue
+ const current=list.find(p=>/^wallbavaria$/i.test(p.name))
+ if(current){
+ current.score+=old.score
+ list.splice(list.indexOf(old),1)
+ }else old.name='wallbavaria'
+ list.sort((a,b)=>b.score-a.score)
+ }
+ for(const row of [...(db.queue||[]),...(db.history||[]),...(db.log||[])]){
+ row.name=playerLogin(row.name)
+ if(row.target)row.target=playerLogin(row.target)
+ }
+ return db
+}
 function fmtPoints(n){return String(n).replace(".",",")}
 function createGame(read,write,r,live=false){
 const icons=[0,1,2,3,4].map(i=>"art/"+i+".png")
@@ -5,6 +26,7 @@ const month=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'America/Sao_Pau
 const seed=['Dino','Gatãão','João','Didiiii','João de Barco','Riokão','Vic','Blackzera'].map((name,i)=>({name,score:[171,158,151,129,109,89,77,48][i],icon:i%5}))
 
 const initial=read();let db=initial?JSON.parse(initial):{month:month(),players:live?[]:seed,queue:[],history:[],cool:{}}
+if(live)mergePlayers(db)
 if(live&&Array.isArray(db.opening)){
  for(const [before,login] of [['Ferrrrzoka','ferrzoka'],['Riokão','RRioki']]){
  const original=db.opening.find(p=>p.name===before)
@@ -24,6 +46,7 @@ if(live&&Array.isArray(db.opening)){
  }
 }
 function findPlayer(name){
+ if(live)name=playerLogin(name)
  const exact=db.players.find(p=>p.name.toLowerCase()===name.toLowerCase())
  if(exact||!db.opening||!/^\w+$/.test(name))return exact
  const candidates=db.players.filter(p=>db.opening.some(o=>o.name===p.name)&&
@@ -137,6 +160,7 @@ function tick(now){
 function play({name,sub,mode,amount,receipt,flash=false},now){
  if(typeof name!=='string'||!/^[\p{L}\d_ .-]{1,25}$/u.test(name)||!name.trim())throw Error()
  name=name.trim()
+ if(live&&mode!=='LivePix')name=playerLogin(name)
  if(live&&mode==='LivePix')name='Pix · '+name
  const key='@'+name.toLowerCase(),paid=mode==='LivePix'||mode==='Subs'
  if(!(live&&mode==='Subs')&&!['LivePix','!cass','Trinca'].includes(mode)||paid&&![4,6,8,10,12,20].includes(amount))throw Error()
@@ -161,6 +185,7 @@ function play({name,sub,mode,amount,receipt,flash=false},now){
 }
 
 function adjust(name,score,expected,now){
+ if(live)name=playerLogin(name)
  tick(now)
  const p=db.players.find(x=>x.name.toLowerCase()===name.toLowerCase())
  if(!Number.isSafeInteger(score*2)||typeof score!=="number"||score<0||score>1e9||!name.trim()||(!p&&!/^[\p{L}\d_ .-]{1,25}$/u.test(name))||(p?.score??null)!==expected)throw Error('Confira o nome e os pontos. O placar pode ter mudado.')
@@ -176,7 +201,7 @@ const e=db.queue[0]
 return {icons,players:db.players,history:db.history,month:db.month,pending:Math.max(0,db.queue.length-1),event:e&&{...e,age:now-e.start,value:e.total!=null?e.value:null}}
 }}
 }
-if(typeof module!=='undefined')module.exports=createGame
+if(typeof module!=='undefined'){module.exports=createGame;module.exports.mergePlayers=mergePlayers}
 
 
 

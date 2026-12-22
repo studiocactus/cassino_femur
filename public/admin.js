@@ -43,7 +43,7 @@ function validate(data,month){
  data.picks&&typeof data.picks!=='object')throw Error('Arquivo inválido ou com rodadas pendentes.')
  data.players.sort((a,b)=>b.score-a.score)
  if(data.opening&&!Array.isArray(data.opening))throw Error('Saldo inicial inválido.')
- return {...data,cool:{}}
+ return mergePlayers({...data,cool:{}})
 }
 function setupAdmin(){
  if(local||!live||obs)return
@@ -274,6 +274,7 @@ function watchPanel(){
  function display(saved,now,offline=false){
  const base=account.opening
  const data=saved?{...saved}:{...base,history:[],pending:0,connected:false}
+ if(data.players)mergePlayers(data)
  if(!saved&&!base){
  active=null
  $('status').textContent='Aguardando o painel do Fêmur'

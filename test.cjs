@@ -147,3 +147,10 @@ assert.equal(webGame.state(t+4000).players[1].score,10)
  }
  assert.deepEqual(g.snapshot().players.map(p=>[p.name,p.score]),[['ferrzoka',83],['RRioki',54],['Thenees',45]])
 }
+{
+ const game=require('./public/game.js'),scores=[{name:'Vau',score:45,icon:0},{name:'wallbavaria',score:4,icon:1}]
+ const db={players:scores,opening:structuredClone(scores)}
+ game.mergePlayers(db);game.mergePlayers(db)
+ assert.deepEqual(db.players,[{name:'wallbavaria',score:49,icon:1}])
+ assert.deepEqual(db.opening,db.players)
+}
