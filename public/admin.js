@@ -45,7 +45,8 @@ function validate(data,month){
  if(data.opening&&!Array.isArray(data.opening))throw Error('Saldo inicial inválido.')
  return mergePlayers({...data,cool:{}})
 }
-function setupAdmin(){
+const activityFeed=[]
+function setupAdmin(readOnly=false){
  if(local||!live||obs)return
  const box=$('admin')
  box.hidden=false
@@ -90,7 +91,12 @@ function setupAdmin(){
  const activity=document.createElement('article')
  activity.innerHTML='<h2>Chat ao vivo</h2><p>Somente femo0 · <code>!transferir @origem @destino 7</code><br>Use <b>ultimo</b> no lugar do valor para repassar o último dado do !cass.</p><div id="events">Aguardando !cass no chat de femo0…</div>'
  box.before(activity)
+ if(readOnly){
+ for(const el of box.querySelectorAll('#newPlayer,.row:has(#export),details+p'))el.remove()
+ return
+ }
  function report(name,text){
+ activityFeed.unshift({name,text,time:Date.now()});activityFeed.length=Math.min(6,activityFeed.length)
  const list=$('events')
  if(!list.childElementCount)list.textContent=''
  const row=document.createElement('div')
@@ -131,14 +137,14 @@ function people(){
  row.innerHTML='<b></b><strong></strong><button>Editar</button>'
  row.firstChild.textContent=p.name
  row.children[1].textContent=fmtPoints(p.score)+' pts'
- row.lastChild.onclick=()=>adjust(p.name,p.score)
+ if(account?.role==='admin')row.lastChild.remove();else row.lastChild.onclick=()=>adjust(p.name,p.score)
  return row
  }))
  if(!$('people').childElementCount)$('people').textContent=query?'Nenhum resultado.':'Aguardando o primeiro participante.'
 }
 function renderAdmin(s){
- if(!owner)$('status').textContent='Modo leitura · painel aberto em outra aba'
- const key=JSON.stringify([s.month,s.players,latest.log?.length,owner])
+ if(!owner&&account?.role!=='admin')$('status').textContent='Modo leitura · painel aberto em outra aba'
+ const key=JSON.stringify([s.month,s.players,latest.log?.length,latest.log?.at(-1),owner])
  if(adminKey===key)return
  adminKey=key
  $('saved').textContent=owner?'Local · '+s.month:'Somente leitura'
@@ -157,10 +163,11 @@ function renderAdmin(s){
  line.textContent=new Date(x.time).toLocaleString('pt-BR')+' · '+x.name+' · '+(x.source||x.type)+(x.value?' +'+x.value:'')+(x.target?' com '+x.target:'')+' → '+fmtPoints(x.score)+' pts'
  return line
  }))
+ people()
+ if(account?.role==='admin')return
  archiveKeys=Object.keys(localStorage).filter(k=>k.startsWith(storageKey+'.'))
  $('past').hidden=!archiveKeys.length
  $('past').replaceChildren(new Option('Arquivos',''),...archiveKeys.map(k=>new Option(k.slice(storageKey.length+1),k)))
- people()
 }
 
 
@@ -193,13 +200,21 @@ function launchPanel(){
  if(r.ok){localStorage.setItem('femur.logout',Date.now());location.replace('/')}
  }
  }
+ if(obs&&hosted)return watchPanel()
  if(account?.role==='admin')return watchPanel()
+ if(!obs)setupSources()
  setupAdmin()
  poll()
 }
 async function enter(){
  if(!hosted)return launchPanel()
- if(obs)document.body.classList.add('quiet')
+ if(obs){
+ document.body.classList.add('quiet')
+ if(overlayAccess){
+ document.body.classList.remove('locked')
+ return watchPanel()
+ }
+ }
  const error=new URLSearchParams(location.search).get('erro')
  try{
  account=await checkAccount()
@@ -250,32 +265,33 @@ function startSharing(){
  try{
  if(!owner||!latest)return
  const e=latest.queue[0]
- const data={month:latest.month,players:latest.players,history:latest.history,pending:Math.max(0,latest.queue.length-1),connected:!!channel?.connected,event:e&&{...e,value:e.total==null?null:e.value}}
+ const data={...timing(),log:latest.log||[],activity:activityFeed,month:latest.month,players:latest.players,history:latest.history,pending:Math.max(0,latest.queue.length-1),connected:!!channel?.connected,event:e&&{...e,value:e.total==null?null:e.value}}
  const key=JSON.stringify(data)
  if(key===previousKey&&Date.now()-last<30000)return
- const r=await fetch('/api/auth?action=mirror',{method:'POST',headers:{'Content-Type':'application/json'},body:key,signal:AbortSignal.timeout(8000)})
+ const r=await fetch('/api/auth?action=mirror',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,event:e&&{...data.event,age:Date.now()-e.start}}),signal:AbortSignal.timeout(8000)})
  if(r.status===401)return location.replace('/?erro=sessao')
  if(!r.ok)throw Error()
  previousKey=key;last=Date.now()
  note.textContent='Placar compartilhado com Thenees · '+new Date().toLocaleTimeString('pt-BR')
  }catch{note.textContent='Compartilhamento temporariamente indisponível. O placar local continua ativo.'}
- finally{setTimeout(share,1200)}
+ finally{setTimeout(share,500)}
  }
  share()
 }
 function watchPanel(){
- const info=$('admin')
- info.hidden=false
- info.id='watch'
+ const info=document.createElement('p')
+ if(!obs){
+ setupAdmin(true)
+ $('admin').prepend(info)
  $('tag').textContent='ADMINISTRADOR   /   FEMO0'
  document.querySelector('section .heading h1').textContent='Monitor da live'
- if(!obs)document.querySelectorAll('main a').forEach(a=>a.hidden=true)
+ }
  let lastSeen=null
  function display(saved,now,offline=false){
- const base=account.opening
+ const base=account?.opening
  const data=saved?{...saved}:{...base,history:[],pending:0,connected:false}
  if(data.players)mergePlayers(data)
- if(!saved&&!base){
+ if(!saved&&(!base||obs)){
  active=null
  $('status').textContent='Aguardando o painel do Fêmur'
  info.textContent='Nenhum fechamento disponível.'
@@ -284,8 +300,19 @@ function watchPanel(){
  const icons=[0,1,2,3,4].map(n=>'art/'+n+'.png')
  data.icons=icons
  if(saved&&saved.event)data.event={...saved.event,age:now-saved.event.start}
- if(offline)data.event=null
+ if(offline||!saved||now-data.at>45000){data.event=null;data.pending=0}
+ if(obs){render({...data,history:[]});return}
+ latest=data
  render(data)
+ renderAdmin(data)
+ const events=$('events')
+ if(!data.activity?.length)events.textContent='Aguardando !cass no chat de femo0…'
+ else events.replaceChildren(...data.activity.map(x=>{
+ const row=document.createElement('div')
+ row.className='rank'
+ row.textContent=new Date(x.time).toLocaleTimeString('pt-BR')+' · '+x.name+' · '+x.text
+ return row
+ }))
  const points=data.players.reduce((n,p)=>n+p.score,0)
  const summary=data.players.length+' participantes · '+points.toLocaleString('pt-BR')+' pontos'
  if(!saved){
@@ -300,17 +327,59 @@ function watchPanel(){
  }
  if(offline&& !saved)info.textContent+=' Conexão ao vivo indisponível.'
  }
- display(null,Date.now())
+ if(!obs)$('status').textContent='Sincronizando placar…'
  async function refresh(){
  try{
- const r=await fetch('/api/auth?action=mirror',{cache:'no-store',signal:AbortSignal.timeout(8000)})
- if(r.status===401)return location.replace('/?erro=sessao')
+ const r=await fetch('/api/auth?action='+(overlayAccess?'overlay':'mirror'),{headers:overlayAccess?{'X-Overlay':overlayAccess}:{},cache:'no-store',signal:AbortSignal.timeout(8000)})
+ if(r.status===401&&!obs)return location.replace('/?erro=sessao')
  if(!r.ok)throw Error()
  const {data,now}=await r.json()
  if(data)lastSeen=data
  display(lastSeen,now,!data&&!!lastSeen)
  }catch{display(lastSeen,Date.now(),true)}
- finally{setTimeout(refresh,document.hidden?15000:4000)}
+ finally{setTimeout(refresh,obs==='alerta'?850:obs?3000:document.hidden?15000:2000)}
  }
  refresh()
+}
+
+const overlayAccess=new URLSearchParams(location.hash.slice(1)).get('fonte')
+function timing(){
+ return {interval:60*(+localStorage.getItem('cass.minutes')||5),duration:+localStorage.getItem('cass.duration')||8}
+}
+function setupSources(){
+ $('sources').hidden=false
+ $('minutes').value=timing().interval/60
+ $('duration').value=timing().duration
+ const remote=hosted&&account?.overlay
+ const note=$('linkNote')
+ function update(){
+ const links=$('links')
+ links.replaceChildren()
+ for(const [id,label] of [['geral','Classificação geral'],['resumo','Top 3 periódico'],['alerta','Dado e resultado'],['ranking','Ranking lateral']]){
+ const url=new URL(location.pathname,location.href)
+ url.searchParams.set('obs',id)
+ if(!live)url.searchParams.set('demo','')
+ if(id==='resumo'&&!remote){
+ url.searchParams.set('intervalo',timing().interval)
+ url.searchParams.set('duracao',timing().duration)
+ }
+ if(remote)url.hash='fonte='+account.overlay
+ const line=document.createElement('div'),a=document.createElement('a'),button=document.createElement('button')
+ a.href=url.href;a.target='_blank';a.rel='noopener noreferrer';a.textContent=label+' ↗'
+ button.textContent='Copiar link'
+ button.onclick=async()=>{
+ try{await navigator.clipboard.writeText(url.href);note.textContent='Link copiado · '+label}
+ catch{prompt('Copie o endereço da fonte',url.href)}
+ }
+ line.append(a,button);links.append(line)
+ }
+ }
+ for(const id of ['minutes','duration'])$(id).onchange=()=>{
+ const el=$(id)
+ el.value=Math.min(+el.max,Math.max(+el.min,Math.round(+el.value)))
+ localStorage.setItem('cass.'+id,el.value)
+ update()
+ note.textContent=remote?'Salvo. O Top 3 recebe o novo tempo automaticamente.':'Salvo. Copie novamente o link do Top 3 para o OBS.'
+ }
+ update()
 }

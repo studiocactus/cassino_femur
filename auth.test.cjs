@@ -35,6 +35,12 @@ test('OAuth e EventSub',async t=>{
  await auth({method:'GET',headers:{cookie},query:{}},response)
  assert.equal(response.body.login,'femo0')
  assert.equal(response.body.online,true)
+ const restricted=res()
+ assert.ok(response.body.overlay)
+ await auth({method:'GET',headers:{cookie:'__Host-session='+response.body.overlay},query:{}},restricted)
+ assert.equal(restricted.code,401)
+ await auth({method:'GET',headers:{'x-overlay':'invalid'},query:{action:'overlay'}},restricted)
+ assert.equal(restricted.code,401)
  const sub={method:'POST',query:{action:'events'},body:{session:'session-token'},headers:{cookie,origin:'https://cassinofemur.vercel.app'}}
  await auth(sub,response)
  assert.equal(subscriptions.length,2)
@@ -73,7 +79,7 @@ test('Acompanhamento sem acesso a tokens ou alterações do ranking',async()=>{
  const cache={set:async(k,v)=>{item=v},get:async()=>item}
  const call=async(method,role)=>{
  const response=res()
- await mirror({method,body:{month:'2026-12',players:[{name:'Guay',score:4}],history:[],token:'privado'}},response,{role},JSON.stringify,JSON.parse,cache)
+ await mirror({method,body:{month:'2026-12',players:[{name:'Guay',score:4}],history:[],log:[{name:'Guay',type:'Dado',score:4}],activity:[{name:'Guay',text:'trinca'}],interval:120,duration:12,token:'privado'}},response,{role},JSON.stringify,JSON.parse,cache)
  return response
  }
  assert.equal((await call('POST','admin')).code,403)
@@ -81,6 +87,14 @@ test('Acompanhamento sem acesso a tokens ou alterações do ranking',async()=>{
  const result=(await call('GET','admin')).body.data
  assert.equal(result.players[0].score,4)
  assert(!('token' in result))
+ assert.equal(result.log[0].score,4)
+ assert.equal(result.activity[0].text,'trinca')
+ const overlay=(await call('GET','overlay')).body.data
+ assert.equal(overlay.interval,120)
+ assert.equal(overlay.duration,12)
+ assert.deepEqual(overlay.players,result.players)
+ assert(!('log' in overlay||'activity' in overlay))
+ assert.equal((await call('POST','overlay')).code,403)
 })
 test('Meio ponto sobrevive à importação, espelhamento e próxima rodada',()=>{
  const {snapshot}=require('./lib/mirror.cjs')

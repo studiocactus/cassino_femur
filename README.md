@@ -4,11 +4,11 @@
 
 ## Site na Vercel
 
-Acesse https://cassinofemur.vercel.app/ e entre com a Twitch do canal femo0. Na primeira entrada, escolha o JSON do mês atual ou um placar vazio. O botão Simulador abre apenas dados fictícios. Na conta autenticada, confira o indicador da transmissão e aguarde a confirmação do chat e dos presentes antes de iniciar a competição.
+Acesse https://cassinofemur.vercel.app/ e entre com a Twitch do canal femo0. Na primeira entrada, escolha o JSON do mês atual ou um placar vazio. O simulador fica disponível na página de entrada. Na conta autenticada, confira o indicador da transmissão e aguarde a confirmação do chat e dos presentes antes de iniciar a competição.
 
 A Vercel recebe TWITCH_CLIENT_ID e TWITCH_CLIENT_SECRET em produção. O retorno cadastrado é https://cassinofemur.vercel.app/api/callback. Somente o servidor processa as credenciais e os tokens. A sessão dura até sete dias. Permissões solicitadas: user:read:chat e channel:read:subscriptions. Não há envio de mensagens. O login do canal é verificado antes de liberar a sessão. O botão Sair encerra a sessão deste navegador.
 
-**Escolha apenas um monitor por vez.** A versão online usa EventSub com uma aba administrativa aberta, armazenamento no perfil atual e overlays no mesmo navegador. Não há sincronização entre dispositivos, perfis, OBS e serviço local. Se usar o servidor para operação contínua, abra o painel 127.0.0.1 e não inicie uma segunda contagem no site. Não misture os dois placares. Baixe um JSON após cada live. O status da transmissão é consultado a cada minuto. Para testar sem interferir, acesse https://cassinofemur.vercel.app/?demo.
+**Escolha apenas um monitor por vez.** A versão online usa EventSub com o painel de femo0 aberto e armazenamento no perfil atual. Em Overlays da live, copie o link privado de cada fonte para o OBS. Os links são de leitura e valem por um ano. O Top 3 aparece ao carregar e segue o intervalo de 1 a 120 minutos e a duração de 4 a 45 segundos do painel. O serviço local mantém uma contagem independente. Se usar o servidor para operação contínua, abra o painel 127.0.0.1 e não inicie uma segunda contagem no site. Não misture os dois placares. Baixe um JSON após cada live. O status da transmissão é consultado a cada minuto. Para testar sem interferir, acesse https://cassinofemur.vercel.app/?demo.
 
 Testes com dados fictícios: node --test test.cjs auth.test.cjs
 
@@ -31,7 +31,7 @@ Extraia o ZIP em uma pasta permanente com permissão de escrita. Instale Node.js
 | Top 3 por 8 s ao carregar e a cada 5 min | http://127.0.0.1:4174/?obs=resumo | 1920 × 1080 |
 | Top 10 lateral | http://127.0.0.1:4174/?obs=ranking | 460 × 900 |
 
-Para alterar o intervalo do resumo, acrescente `&intervalo=120` em segundos, mínimo 20. Para testar, use o [simulador](http://127.0.0.1:4174/?demo) e seus links. O placar de teste é independente.
+Para alterar o intervalo do resumo, acrescente `&intervalo=120` em segundos, mínimo 60, e `&duracao=8` para o tempo de exibição. Para testar, use o [simulador](http://127.0.0.1:4174/?demo) e seus links. O placar de teste é independente.
 
 ## Entradas automáticas
 
@@ -68,4 +68,4 @@ O processo monitor.cjs reinicia o servidor após uma falha. O servidor mantém s
 
 ## Acompanhamento da administração
 
-Use Acesso do administrador com a Twitch Thenees. O acesso usa apenas identificação, sem permissão de leitura do chat dessa conta. O administrador acompanha femo0 sem editar o saldo nem abrir uma segunda conexão de sorteio. O painel principal de femo0 compartilha uma cópia temporária do ranking, conexão e até 30 rodadas, protegida no cache regional da Vercel. Expira depois de 90 segundos sem atualização e pode ser descartada antes. A base continua no navegador do canal. A versão independente e o monitor de 127.0.0.1 não enviam dados a esse painel.
+Use Acesso do administrador com a Twitch Thenees. O acesso usa apenas identificação, sem permissão de leitura do chat dessa conta. O administrador acompanha femo0 sem editar o saldo nem abrir uma segunda conexão de sorteio. O painel principal de femo0 compartilha uma cópia temporária do ranking, conexão, atividade recente, movimentações mensais e até 30 rodadas, protegida no cache regional da Vercel. O painel sinaliza dados antigos após 45 segundos. A cópia expira após 30 dias sem atualização e pode ser descartada antes. A base continua no navegador do canal. A versão independente e o monitor de 127.0.0.1 não enviam dados a esse painel.

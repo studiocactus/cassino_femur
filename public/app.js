@@ -1,5 +1,5 @@
 const $=id=>document.getElementById(id),obs=new URLSearchParams(location.search).get('obs')
-if(['alerta','ranking'].includes(obs))document.body.className=obs
+if(['alerta','ranking'].includes(obs))document.body.classList.add(obs)
 const local=location.hostname==='127.0.0.1'&&location.port==='4174'
 const live=!new URLSearchParams(location.search).has('demo')
 if(live){
@@ -8,10 +8,10 @@ if(live){
 }else{
  document.querySelectorAll('a').forEach(a=>a.href+='&demo')
 }
-if(!obs){
+if(!obs&&!live){
  const link=document.createElement('a')
- link.href=live?'?demo':location.pathname
- link.textContent=live?'Simulador':'Voltar ao chat'
+ link.href=location.pathname
+ link.textContent='Voltar ao chat'
  document.querySelector('header').append(link)
 }
 const demo=()=>createGame(()=>localStorage.femur,(data,m='')=>localStorage['femur'+m]=data,(a,b)=>b?1+Math.floor(Math.random()*(b-1)):Math.floor(Math.random()*a))
@@ -87,24 +87,26 @@ async function poll(){
  setTimeout(poll,250)
 }
 
-let last=''
+let last='',lastRoll=''
 function frame(){
  requestAnimationFrame(frame)
  if(['geral','resumo','ranking'].includes(obs))return
- const e=active||(!live&&!obs&&{name:'Dino',sides:20,source:'!cass • Sub',value:20,total:171,start:0})
- const t=active?performance.now()-offset:4000
- $('alert').hidden=!e||t<0||t>8500
+ const e=active
+ const t=performance.now()-offset
+ $('alert').hidden=!e||!e.sides||!Number.isFinite(t)||t<0||t>=8500
  if($('alert').hidden)return
- const key=e.start+'-'+e.value
+ const rollId=e.rollId??e.start
+ const key=rollId+e.name+e.value
  if(last!==key){
  last=key
  $('who').textContent=e.name
  $('label').textContent=e.source+'  /  D'+e.sides
  $('detail').textContent=e.value?(e.effect||((e.value===e.sides?'Máximo!':e.value/e.sides<=.25?'O dado veio com sono!':'Parabéns!')+' · '+fmtPoints(e.total)+' pts')):e.source.startsWith('!')?'Trinca! Lá vem o dado…':'Valeu pelo apoio! Rolando…'
  $('points').textContent=e.value?'+'+e.value:''
- $('alert').animate([{opacity:0,transform:'translateX(-8%)'}, {opacity:1,transform:'none'}],300)
+ if(lastRoll!==rollId)$('alert').animate([{opacity:0,transform:'translateX(-8%)'}, {opacity:1,transform:'none'}],300)
+ lastRoll=rollId
  }
- drawDie($('die'),e.sides,e.value||1,e.value?0:15*Math.pow(Math.max(0,1-t/3600),1.6)+.24)
+ drawDie($('die'),e.sides,e.value||1,e.value?0:1.15+12*Math.pow(Math.max(0,1-t/3500),1.65)+Math.max(0,t-3500)/500)
 }
 frame()
 

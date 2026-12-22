@@ -15,14 +15,18 @@
  </div>
 </div>
 <header><img id="logo"><strong>FÊMUR <i>/</i> CASSINO</strong><span id="status">Conectando…</span><div id="profile" hidden><img id="profilePic" alt=""><div><b id="profileName"></b><small id="onAir"></small></div><button id="logout">Sair</button></div></header>
-<main><section><div class="heading"><h1>Prévia da live</h1><a href="?obs=geral" target="_blank">Classificação geral ↗</a><a href="?obs=resumo" target="_blank">Top 3 rápido ↗</a><a href="?obs=alerta" target="_blank">Overlay do dado ↗</a></div>
+<main><section><div class="heading"><h1>Prévia da live</h1></div>
 <div id="stage"><small id="tag">● &nbsp; PRÉVIA &nbsp; / &nbsp; 16:9</small><small id="queue"></small>
-<div id="alert"><canvas id="die" width="320" height="320"></canvas><div><small id="label"></small><b id="who"></b><div id="detail"></div></div><strong id="points"></strong></div></div>
+<div id="alert" hidden><canvas id="die" width="640" height="640"></canvas><div><small id="label"></small><b id="who"></b><div id="detail"></div></div><strong id="points"></strong></div></div>
 <article><div class="heading"><h2>Simular evento</h2><small id="feedback"></small></div>
 <div class="row"><input id="name" maxlength="24" value="Guay" aria-label="Participante"><label><input type="checkbox" id="sub" checked> Sub · D20</label><button id="cass">Jogar !cass</button><button id="win">⚡ Testar trinca</button></div>
 <div class="row" id="pix">LivePix</div></article>
+<article id="sources" hidden>
+<div class="heading"><h2>Overlays da live</h2><small>1920 × 1080</small></div>
+<div id="timing"><label>Top 3 a cada <input id="minutes" type="number" min="1" max="120" value="5"> min</label><label>Na tela por <input id="duration" type="number" min="4" max="45" value="8"> s</label></div>
+<div id="links"></div><p id="linkNote" role="status">Copie o link para uma fonte de navegador no OBS. Mantenha os links privados.</p></article>
 <article id="admin" hidden></article><article><h2>Últimas rodadas</h2><div id="history"></div></article></section>
-<aside><div class="heading"><h2>Ranking mensal</h2><a href="?obs=ranking" target="_blank">Overlay ↗</a></div>
+<aside><div class="heading"><h2>Ranking mensal</h2></div>
 <article id="board"><small id="month"></small><div id="podium"></div><div id="list"></div></article></aside></main>
 <script src="game.js"></script><script src="dice.js"></script><script src="twitch.js"></script><script src="admin.js"></script><script src="app.js"></script><script src="broadcast.js"></script></body></html>
 

@@ -1,17 +1,30 @@
 const params=new URLSearchParams(location.search)
 const full=obs==='geral',strip=obs==='resumo'
-const started=Date.now()
+let started=0,cycleKey,shown=-1
 if(full||strip){
- document.body.className=obs
- document.body.insertAdjacentHTML('beforeend','<div id="broadcast"><div id="brand"><img src="art/0.png"><div><small id="period"></small><h1>Ranking do !cass</h1></div><strong id="page"></strong></div><div id="leaders"></div><div id="others"></div></div>')
+ document.body.classList.add(obs)
+ document.body.insertAdjacentHTML('beforeend','<div id="broadcast" hidden><div id="brand"><img src="art/0.png"><div><small id="period"></small><h1>Ranking do !cass</h1></div><strong id="page"></strong></div><div id="leaders"></div><div id="others"></div></div>')
 }
 function broadcast(s){
  if(!full&&!strip)return
+ const cycle=Math.max(60,Number(s.interval||params.get('intervalo'))||300)*1000
+ const duration=Math.min(cycle-1000,Math.max(4000,Number(s.duration||params.get('duracao')||8)*1000))
+ if(cycleKey!==cycle+':'+duration){
+ started=Date.now();cycleKey=cycle+':'+duration;shown=-1
+ }
  const elapsed=Date.now()-started
- const cycle=Math.max(20,Number(params.get('intervalo'))||300)*1000
- const visible=full||elapsed%cycle<8000
- $('broadcast').hidden=!visible
- if(!visible)return
+ if(full)$('broadcast').hidden=false
+ if(strip){
+ if(!s.players.length){$('broadcast').hidden=true;shown=-1;return}
+ const index=Math.floor(elapsed/cycle)
+ if(index!==shown){
+ shown=index
+ const bar=$('broadcast')
+ bar.hidden=false
+ bar.getAnimations().forEach(a=>a.cancel())
+ bar.animate([{opacity:0,transform:'translateY(160%)'},{opacity:1,transform:'none',offset:.08},{opacity:1,transform:'none',offset:.92},{opacity:0,transform:'translateY(160%)'}],{duration,fill:'both'})
+ }
+ }
  const count=Math.max(1,Math.ceil((s.players.length-3)/12))
  const page=Math.floor(elapsed/10000)%count
  const key=JSON.stringify([s.month,s.players,page])
