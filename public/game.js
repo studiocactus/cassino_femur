@@ -33,6 +33,7 @@ function command(name,body,now){
  const amount=Math.floor(other.score/2)
  p.score+=amount;other.score-=amount
  }
+ ;(db.log??=[]).push({time:now,type:prize.flash?'Troca':'Sorte',name:p.name,target:other.name,score:p.score,otherScore:other.score})
  db.prizes.splice(db.prizes.indexOf(prize),1)
  db.players.sort((a,b)=>b.score-a.score)
  save()
@@ -69,6 +70,7 @@ function tick(now){
  applySpecial(e,p)
  e.total=p.score
  db.players.sort((a,b)=>b.score-a.score)
+ ;(db.log??=[]).push({time:e.start+3500,type:'Dado',name:p.name,value:e.value,sides:e.sides,source:e.source,score:p.score,effect:e.effect})
  db.history=[e,...db.history].slice(0,30)
  changed=true
  }
@@ -103,7 +105,17 @@ function play({name,sub,mode,amount,receipt,flash=false},now){
  save();return {icons:paid?null:icons,msg:db.queue.length>1?'Na fila • posição '+db.queue.length:'Rodada iniciada'}
 }
 
-return {play,save,command,state(now){
+function adjust(name,score,expected,now){
+ tick(now)
+ const p=db.players.find(x=>x.name.toLowerCase()===name.toLowerCase())
+ if(!Number.isSafeInteger(score)||score<0||score>1e9||!name.trim()||(!p&&!/^[\p{L}\d_ .-]{1,25}$/u.test(name))||(p?.score??null)!==expected)throw Error('Confira o nome e os pontos. O placar pode ter mudado.')
+ if(!p)db.players.push({name,score,icon:0})
+ else p.score=score
+ ;(db.log??=[]).push({time:now,type:'Ajuste',name,previous:expected,score})
+ db.players.sort((a,b)=>b.score-a.score)
+ save()
+}
+return {play,save,command,adjust,snapshot:()=>db,state(now){
 tick(now)
 const e=db.queue[0]
 return {icons,players:db.players,history:db.history,month:db.month,pending:Math.max(0,db.queue.length-1),event:e&&{...e,age:now-e.start,value:e.total!=null?e.value:null}}

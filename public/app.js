@@ -1,21 +1,22 @@
 const $=id=>document.getElementById(id),obs=new URLSearchParams(location.search).get('obs')
 if(['alerta','ranking'].includes(obs))document.body.className=obs
 const local=location.hostname==='127.0.0.1'&&location.port==='4174'
-const live=local&&!new URLSearchParams(location.search).has('demo')
+const live=!new URLSearchParams(location.search).has('demo')
 if(live){
  $('cass').closest('article').hidden=true
  $('tag').textContent='TWITCH   /   FEMO0   •   !CASS'
-}else if(local){
+}else{
  document.querySelectorAll('a').forEach(a=>a.href+='&demo')
 }
-if(local){
+if(!obs){
  const link=document.createElement('a')
- link.href=live?'?demo':'/'
+ link.href=live?'?demo':location.pathname
  link.textContent=live?'Simulador':'Voltar ao chat'
  document.querySelector('header').append(link)
 }
 const demo=()=>createGame(()=>localStorage.femur,(data,m='')=>localStorage['femur'+m]=data,(a,b)=>b?1+Math.floor(Math.random()*(b-1)):Math.floor(Math.random()*a))
 async function api(data){
+ if(!local&&live)return browserState()
  if(!local){
  const run=()=>{const g=demo(),now=Date.now(),state=g.state(now);return data?g.play(data,now):state}
  return navigator.locks?navigator.locks.request('femur',run):run()
@@ -28,10 +29,10 @@ async function play(mode,amount){
  try{
  const out=await api({name:$('name').value.trim(),sub:$('sub').checked,mode,amount})
  $('feedback').textContent=out.msg
- for(const i of out.icons||[]){const img=new Image();img.src='art/'+i+'.png';$('feedback').append(img)}
+ for(const i of out.icons||[]){const img=new Image();img.src=asset('art/'+i+'.png');$('feedback').append(img)}
  }catch{$('feedback').textContent='Confira o nome e a conexão.'}
 }
-$('logo').src='art/0.png'
+$('logo').src=asset('art/0.png')
 $('sub').onchange=()=> $('sub').nextSibling.textContent=$('sub').checked?' Sub · D20':' Sem sub · D10'
 $('cass').onclick=()=>play('!cass')
 $('win').onclick=()=>play('Trinca')
@@ -41,10 +42,12 @@ for(const n of [4,6,8,10,12,20]){
 }
 let previous='',active,offset
 function render(s){
+ s.icons=s.icons.map(asset)
  if(['geral','resumo'].includes(obs))return broadcast(s)
  $('status').textContent=live?(s.connected?'●  Chat conectado · femo0':'○  Reconectando ao chat…'):local?'●  Simulação local':'●  Demo neste navegador'
  $('queue').textContent=s.pending?s.pending+' na fila':''
  if(live&&s.pix) $('status').textContent+='   /   LivePix '+s.pix
+ if(!local&&live&&!obs)renderAdmin(s)
  active=s.event
  if(active)offset=performance.now()-active.age
  const key=JSON.stringify([s.month,s.players,s.history])

@@ -2,9 +2,15 @@
 
 ![Cassino Fêmur](public/capa.png)
 
-O PC do canal acompanha o chat público de femo0, mantém a fila de lançamentos e grava os pontos. O apresentador só precisa trocar de cena. O servidor continua ouvindo o chat com o navegador fechado. A Vercel pode hospedar a demonstração estática da pasta public. O placar real fica no Windows.
+## Página independente para Windows
 
-## Uso local
+Abra Cassino-Femur.html no Chrome ou Edge. O arquivo já inclui imagens, estilos, jogo e leitor de chat. Para gerar outra cópia a partir do repositório use `node build.cjs`. Também é possível publicar somente a pasta public em um domínio HTTPS. O painel web é local para cada perfil de navegador. Não há sincronização por servidor neste modo.
+
+Mantenha a página principal aberta durante a transmissão e confira o indicador de conexão. O painel mostra as seis últimas atividades do cassino recebidas desde a abertura. Uma tentativa sem vitória não entra no ranking. Participantes com pontos aparecem no balanço, com busca, adição manual, ajuste de total e registro de movimentações. A simulação é separada.
+
+Use Baixar JSON no fim de cada live com a fila vazia. Restaurar JSON aceita os arquivos do mês atual. O placar substituído fica em Arquivos. O armazenamento depende do perfil, domínio e caminho do HTML. Trocar de pasta, limpar dados ou usar janela anônima pode perder o histórico. Exporte antes de atualizar. A página utiliza os dados disponíveis no chat público a partir da conexão, sem recuperar o histórico da Twitch. A integração LivePix com segredo e a sincronização com o OBS em outro navegador continuam exclusivas do servidor opcional.
+
+## Servidor opcional para LivePix e OBS
 
 Extraia o ZIP em uma pasta permanente com permissão de escrita. Instale Node.js 22 ou superior e execute Abrir.cmd. Confirme a conexão no [painel](http://127.0.0.1:4174/). InicioAutomatico.cmd alterna o início ao entrar no Windows. Encerrar.cmd encerra o servidor desta pasta. Também é possível executar `node server.cjs`.
 
@@ -33,3 +39,4 @@ Após somar o dado, sorte abre dois minutos para `!alvo @login` e transfere meta
 ## Dados
 
 Dados/ranking.json contém estado, fila, escolhas, identificadores de contribuições e 30 lançamentos recentes. ranking.txt é uma exportação legível. simulacao.json é separado. O servidor arquiva o mês anterior e mantém o estado anterior em Dados/Backup. Faça cópia externa de Dados antes de atualizar. Não exponha o servidor à internet. Execute `node --test test.cjs` para testar as regras.
+

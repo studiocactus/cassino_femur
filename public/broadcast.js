@@ -31,3 +31,4 @@ function broadcast(s){
  const from=3+page*12
  if(full)$('others').replaceChildren(...s.players.slice(from,from+12).map((p,i)=>card(p,from+i)))
 }
+if(full||strip)document.querySelector('#brand img').src=asset('art/0.png')

@@ -36,3 +36,15 @@ body.geral,body.resumo{overflow:hidden;background:transparent}
 @keyframes slide{0%,100%{transform:translateY(160%);opacity:0}8%,92%{transform:none;opacity:1}}
 #detail{white-space:nowrap;font-size:1.45cqw}
 @media(max-width:600px){header,.heading{flex-wrap:wrap}}
+#admin p,#people,#admin summary{color:#c2bdd7;font-size:14px;line-height:1.5}
+#admin summary{cursor:pointer;color:#b49aff}
+#stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:20px 0}
+#stats div{padding:12px;background:#23213b;border-radius:10px;color:#c9c3dd;font-size:13px}
+#stats strong{display:block;color:#75f7dd;font-size:25px}
+#search{flex:1;min-width:120px}
+#people,#moves{max-height:265px;overflow:auto;margin:16px 0}
+#people button{padding:5px 12px}
+#export{background:#ffe536;color:#171423}
+#past{background:#272639;padding:10px;color:white;border-radius:7px}
+#admin #notice{color:#ffe536}
+@media(max-width:620px){#stats{grid-template-columns:1fr 1fr}}
