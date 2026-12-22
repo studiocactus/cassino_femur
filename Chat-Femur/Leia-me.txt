@@ -19,3 +19,6 @@ Ajuste o espaçamento vertical de 0 a 32 px (padrão 8). Emotes e alertas lança
 
 
 Em Fields, escolha Fonte do chat · Google Fonts. O padrão é Onest. A fonte vale para nomes, mensagens e alertas. Emojis preservam sua fonte própria. Se a fonte não carregar, o chat usa uma fonte do sistema.
+
+Atualização dos emotes
+Se já instalou a versão com Google Fonts, troque somente o conteúdo da aba JS por JS.js e salve. O botão Simular conversa inclui os emotes do cassino. O catálogo inicial é atualizado pela Vercel a cada 30 minutos. O widget identifica imagens por metadados e nomes. Se o provedor não entregar a imagem de um emote identificado, o símbolo do canal ocupa seu lugar. Códigos desconhecidos sem identificação são mantidos como texto para evitar substituir palavras da conversa.

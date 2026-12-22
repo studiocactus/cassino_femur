@@ -56,7 +56,7 @@ group(3)
 events.Raid()
 msg('femo0','Salve, galera da raid! Femo','broadcaster',1)
 setMotion(true)
-const loop=[()=>group(1),events.Mensagem,events.Bits,()=>group(2),events['Novo sub'],()=>msg('Paula','Que live boa! Femo','subscriber',2),events['Pacote de subs'],()=>group(4),events.Raid,()=>msg('Guay','Bora, @Thenees!','vip'),events.Seguidor,()=>group(3),events.Subgift,events['Par de emojis'],events['Renovação']]
+const loop=[()=>msg('StreamElements','Thenees puxou a alavanca e saiu >| femo0Amimir | femo0Tabaquin | DinoDance |<'),()=>msg('RRioki','RiokiJoia WAJAJA ffzCursed'),()=>group(1),events.Mensagem,events.Bits,()=>group(2),events['Novo sub'],()=>msg('Paula','Que live boa! Femo','subscriber',2),events['Pacote de subs'],()=>group(4),events.Raid,()=>msg('Guay','Bora, @Thenees!','vip'),events.Seguidor,()=>group(3),events.Subgift,events['Par de emojis'],events['Renovação']]
 let step=0
 function next(){if(!document.hidden)loop[step++%loop.length]()}
 next()
