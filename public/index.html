@@ -1,5 +1,19 @@
 <!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Fêmur • Cassino</title><link rel="stylesheet" href="style.css">
-<body><header><img id="logo"><strong>FÊMUR <i>/</i> CASSINO</strong><span id="status">Conectando…</span></header>
+<body class="locked">
+<div id="entry">
+ <div id="entryCard">
+  <div class="cover"></div>
+  <div class="intro">
+   <div class="signature"><img src="art/0.png" alt=""> FÊMUR <span>/</span> PAINEL DO CANAL</div>
+   <h1 id="entryTitle">Verificando sessão…</h1>
+   <p id="entryCopy"></p>
+   <a hidden id="login" href="/api/auth?action=login"><svg width="22" height="22" viewBox="0 0 24 24" fill="white"><path d="M4 1 1 5v15h5v3h3l3-3h5l6-6V1zm17 12-4 4h-6l-3 3v-3H5V3h16zm-8-7h-2v6h2zm5 0h-2v6h2z"/></svg>Entrar com a Twitch</a>
+   <div id="first" hidden><label>Importar classificação JSON<input type="file" accept=".json" hidden id="firstFile"></label><button id="empty">Começar do zero</button></div>
+   <a class="try" href="?demo">Explorar o simulador ↗</a>
+  </div>
+ </div>
+</div>
+<header><img id="logo"><strong>FÊMUR <i>/</i> CASSINO</strong><span id="status">Conectando…</span><div id="profile" hidden><img id="profilePic" alt=""><div><b id="profileName"></b><small id="onAir"></small></div><button id="logout">Sair</button></div></header>
 <main><section><div class="heading"><h1>Prévia da live</h1><a href="?obs=geral" target="_blank">Classificação geral ↗</a><a href="?obs=resumo" target="_blank">Top 3 rápido ↗</a><a href="?obs=alerta" target="_blank">Overlay do dado ↗</a></div>
 <div id="stage"><small id="tag">● &nbsp; PRÉVIA &nbsp; / &nbsp; 16:9</small><small id="queue"></small>
 <div id="alert"><canvas id="die" width="320" height="320"></canvas><div><small id="label"></small><b id="who"></b><div id="detail"></div></div><strong id="points"></strong></div></div>

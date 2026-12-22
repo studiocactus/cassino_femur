@@ -86,7 +86,7 @@ async function poll(){
  try{render(await api())}catch{$('status').textContent='Desconectado'}
  setTimeout(poll,250)
 }
-window.addEventListener("DOMContentLoaded",poll)
+
 let last=''
 function frame(){
  requestAnimationFrame(frame)

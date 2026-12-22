@@ -2,9 +2,19 @@
 
 ![Cassino Fêmur](public/capa.png)
 
+## Site na Vercel
+
+Acesse https://cassinofemur.vercel.app/ e entre com a Twitch do canal femo0. Na primeira entrada, escolha o JSON do mês atual ou um placar vazio. O botão Simulador abre apenas dados fictícios. Na conta autenticada, confira o indicador da transmissão e aguarde a confirmação do chat e dos presentes antes de iniciar a competição.
+
+A Vercel recebe TWITCH_CLIENT_ID e TWITCH_CLIENT_SECRET em produção. O retorno cadastrado é https://cassinofemur.vercel.app/api/callback. Somente o servidor processa as credenciais e os tokens. A sessão dura até sete dias. Permissões solicitadas: user:read:chat e channel:read:subscriptions. Não há envio de mensagens. O login do canal é verificado antes de liberar a sessão. O botão Sair encerra a sessão deste navegador.
+
+**Escolha apenas um monitor por vez.** A versão online usa EventSub com uma aba administrativa aberta, armazenamento no perfil atual e overlays no mesmo navegador. Não há sincronização entre dispositivos, perfis, OBS e serviço local. Se usar o servidor para operação contínua, abra o painel 127.0.0.1 e não inicie uma segunda contagem no site. Não misture os dois placares. Baixe um JSON após cada live. O status da transmissão é consultado a cada minuto. Para testar sem interferir, acesse https://cassinofemur.vercel.app/?demo.
+
+Testes com dados fictícios: node --test test.cjs auth.test.cjs
+
 ## Página independente para Windows
 
-Abra Cassino-Femur.html no Chrome ou Edge. O arquivo já inclui imagens, estilos, jogo e leitor de chat. Para gerar outra cópia a partir do repositório use `node build.cjs`. Também é possível publicar somente a pasta public em um domínio HTTPS. O painel web é local para cada perfil de navegador. Não há sincronização por servidor neste modo.
+Abra Cassino-Femur.html no Chrome ou Edge. O arquivo já inclui imagens, estilos, jogo e leitor de chat. Para gerar outra cópia a partir do repositório use `node build.cjs`. A publicação HTTPS requer as funções da pasta api e a configuração OAuth. O painel web é local para cada perfil de navegador. Não há sincronização por servidor neste modo.
 
 Mantenha a página principal aberta durante a transmissão e confira o indicador de conexão. O painel mostra as seis últimas atividades do cassino recebidas desde a abertura. Uma tentativa sem vitória não entra no ranking. Participantes com pontos aparecem no balanço, com busca, adição manual, ajuste de total e registro de movimentações. A simulação é separada.
 
@@ -54,3 +64,4 @@ Os dois participantes devem constar no ranking. Use os nomes completos sem espa�
 Execute Abrir.cmd e use http://127.0.0.1:4174/ como painel principal. A versão HTML avulsa mantém um placar independente. Feche-a para evitar sorteios paralelos. Use InicioAutomatico.cmd uma vez para iniciar monitor.cjs ao entrar no Windows. Repita para desativar. Encerrar.cmd encerra o monitor. Mantenha a pasta no mesmo lugar.
 
 O processo monitor.cjs reinicia o servidor após uma falha. O servidor mantém sua própria conexão com a Twitch, sem depender de uma aba ou do OBS. Os arquivos Dados/cassino-AAAA-MM-DD.jsonl registram a conexão e as mensagens do cassino em data UTC. Não publique esses arquivos. O monitor local exige computador ligado, sessão iniciada, internet e entrega dos eventos pela Twitch. Não recupera automaticamente mensagens anteriores à conexão.
+

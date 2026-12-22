@@ -106,7 +106,7 @@ function setupAdmin(){
  storeData(JSON.stringify(validate(base,existing.month)))
  }
  owner=true
- channel=connect((event,now)=>mutation(g=>g.play(event,now)),(...args)=>mutation(g=>g.command(...args)),report)
+ channel=(hosted?startEvents:connect)((event,now)=>mutation(g=>g.play(event,now)),(...args)=>mutation(g=>g.command(...args)),report)
  return new Promise(()=>{})
  }
  if(navigator.locks)navigator.locks.request(storageKey,lead)
@@ -161,5 +161,74 @@ function renderAdmin(s){
  $('past').replaceChildren(new Option('Arquivos',''),...archiveKeys.map(k=>new Option(k.slice(storageKey.length+1),k)))
  people()
 }
-window.addEventListener('DOMContentLoaded',setupAdmin)
 
+
+const hosted=location.protocol==='https:'&&!new URLSearchParams(location.search).has('demo')
+let account=null
+function gate(title,copy){
+ $('entryTitle').textContent=title
+ $('entryCopy').textContent=copy
+ document.body.classList.add('locked')
+}
+function showAccount(){
+ $('profilePic').src=account.photo
+ $('profileName').textContent=account.name
+ $('onAir').textContent=account.online?'● AO VIVO':'OFFLINE'
+ $('onAir').style.color=account.online?'#ff83ad':'#bcb6d7'
+ $('profile').hidden=false
+}
+async function checkAccount(){
+ const response=await fetch('/api/auth',{cache:'no-store'})
+ if(response.status===401)return null
+ if(!response.ok)throw Error()
+ return response.json()
+}
+function launchPanel(){
+ document.body.classList.remove('locked')
+ if(hosted){
+ showAccount()
+ $('logout').onclick=async()=>{
+ const r=await fetch('/api/auth?action=logout',{method:'POST'})
+ if(r.ok){localStorage.setItem('femur.logout',Date.now());location.replace('/')}
+ }
+ }
+ setupAdmin()
+ poll()
+}
+async function enter(){
+ if(!hosted)return launchPanel()
+ if(obs)document.body.classList.add('quiet')
+ const error=new URLSearchParams(location.search).get('erro')
+ try{
+ account=await checkAccount()
+ if(!account||error){
+ gate('Entrar no cassino',({canal:'Somente a conta femo0 pode administrar este canal.',autorizacao:'A autorização não foi concluída. Tente de novo.',sessao:'Sua sessão terminou. Entre novamente.'})[error]||'Use a conta da Twitch do canal femo0 para acompanhar o chat e gerenciar os pontos.')
+ $('login').hidden=false
+ return
+ }
+ window.addEventListener('storage',e=>{if(e.key==='femur.logout')location.replace('/')})
+ setInterval(async()=>{
+ try{
+ const updated=await checkAccount()
+ if(!updated)return location.replace('/?erro=sessao')
+ account=updated;showAccount()
+ }catch{$('onAir').textContent='Sem atualização'}
+ },60000)
+ if(obs||localStorage.getItem(storageKey))return launchPanel()
+ gate('Prepare a temporada','Olá, '+account.name+'! Importe o JSON do mês ou comece com o placar zerado. Os dados ficam neste navegador.')
+ $('first').hidden=false
+ $('firstFile').onchange=async e=>{
+ try{
+ const f=e.target.files[0];if(!f)return
+ const data=validate(JSON.parse(await f.text()),openGame().snapshot().month)
+ if(localStorage.getItem(storageKey))return location.reload()
+ storeData(JSON.stringify(data));launchPanel()
+ }catch{$('entryCopy').textContent='Confira se o JSON é do mês atual e se não há rodadas pendentes.';e.target.value=''}
+ }
+ $('empty').onclick=()=>{
+ if(!localStorage.getItem(storageKey))openGame().save()
+ launchPanel()
+ }
+ }catch{gate('Conexão indisponível','Não foi possível verificar a sessão. Recarregue a página para tentar novamente.')}
+}
+window.addEventListener('DOMContentLoaded',enter)

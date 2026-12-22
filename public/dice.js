@@ -43,9 +43,10 @@ function drawDie(canvas,s,value,t){
  c.fillStyle='hsl('+(260+light*22)+' 86% '+(39+light*29)+'%)';c.fill()
  c.lineWidth=4;c.strokeStyle='#dfbeff';c.stroke()
  if(normal[2]>.48){
- c.fillStyle='white';c.font='900 '+(i?34:62)+'px Arial';c.textAlign='center';c.textBaseline='middle'
+ c.fillStyle='white';c.font='900 '+(i?34:62)+'px Onest, Arial';c.textAlign='center';c.textBaseline='middle'
  const avg=j=>160+151*pts.reduce((sum,p)=>sum+p[j],0)/pts.length
  c.fillText((value+i-1)%s+1,avg(0),avg(1))
  }
  })
 }
+

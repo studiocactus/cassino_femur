@@ -79,3 +79,64 @@ function connect(win,command,report=()=>{},ready,record){
 if(typeof module!=='undefined')module.exports={connect,listener}
 
 
+function startEvents(win,command,report){
+ const state={connected:false}
+ const accept=listener(win,command,report)
+ let failures=0,active
+ function start(url='wss://eventsub.wss.twitch.tv/ws',previous){
+ const ws=new WebSocket(url)
+ let timer,obsolete=false
+ function watch(seconds=20){
+ clearTimeout(timer);timer=setTimeout(()=>ws.close(),seconds*1000)
+ }
+ watch()
+ ws.onmessage=async({data})=>{
+ const {metadata:m,payload:p}=JSON.parse(data)
+ watch(25)
+ if(m.message_type==='session_welcome'){
+ if(previous){previous.retire();state.connected=true}
+ else{
+ try{
+ const r=await fetch('/api/auth?action=events',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({session:p.session.id})})
+ if(r.status===401)return location.replace('/?erro=sessao')
+ if(!r.ok)throw Error()
+ if(ws.readyState!==1)return
+ state.connected=true
+ }catch{report('Twitch','Tentando reconectar os eventos…');ws.close();return}
+ }
+ active=ws;failures=0;report('Twitch','Chat e presentes conectados')
+ }else if(m.message_type==='session_reconnect'){
+ const next=new URL(p.session.reconnect_url)
+ if(next.protocol==='wss:'&&next.hostname==='eventsub.wss.twitch.tv')start(next.href,{retire(){obsolete=true;ws.close()}})
+ else ws.close()
+ }else if(m.message_type==='revocation'){
+ location.replace('/?erro=sessao')
+ }else if(m.message_type==='notification'){
+ handleTwitchEvent(m,p,accept,win,account.id)
+ }
+ }
+ ws.onclose=()=>{
+ clearTimeout(timer)
+ if(obsolete)return
+ if(previous&&active!==ws)previous.retire()
+ state.connected=false
+ setTimeout(()=>start(),Math.min(30000,1500*2**failures++))
+ }
+ }
+ start()
+ return state
+}
+function handleTwitchEvent(meta,payload,accept,win,id){
+ const e=payload.event
+ if(!e||e.broadcaster_user_id!==id)return
+ if(payload.subscription.type==='channel.subscription.gift'){
+ if(!e.is_anonymous&&e.user_login&&[4,6,8,10,12,20].includes(e.total))
+ win({name:e.user_login,mode:'Subs',amount:e.total,receipt:'gift:'+meta.message_id},Date.now())
+ }else if(payload.subscription.type==='channel.chat.message'){
+ if(e.source_broadcaster_user_id&&e.source_broadcaster_user_id!==id)return
+ const badges=e.badges.map(b=>b.set_id+'/'+b.id).join(',')
+ const sub=e.badges.some(b=>['subscriber','founder'].includes(b.set_id))
+ accept('@id='+e.message_id+';subscriber='+Number(sub)+';room-id='+id+';user-id='+e.chatter_user_id+';badges='+badges+' :'+e.chatter_user_login+'!chat@twitch PRIVMSG #femo0 :'+e.message.text)
+ }
+}
+if(typeof module!=='undefined')module.exports.handleTwitchEvent=handleTwitchEvent

@@ -48,3 +48,21 @@ body.geral,body.resumo{overflow:hidden;background:transparent}
 #past{background:#272639;padding:10px;color:white;border-radius:7px}
 #admin #notice{color:#ffe536}
 @media(max-width:620px){#stats{grid-template-columns:1fr 1fr}}
+@font-face{font-family:Onest;src:url(Onest.ttf) format("truetype");font-weight:100 900;font-display:swap}
+body,button,input,select,header,small,#status,#points,.place strong,#brand h1,#profile,#entry *{font-family:Onest,"Segoe UI",sans-serif}
+#entry,[hidden],.locked>header,.locked>main,.locked #broadcast,body.locked.quiet #entry{display:none!important}
+.locked:not(.quiet) #entry{display:grid!important;min-height:100svh;place-items:center;background:radial-gradient(ellipse at 20% 14%,#261652,transparent 55%),radial-gradient(ellipse at 89% 90%,#271043,transparent 45%),#090914;padding:5vw}
+#entryCard{width:min(940px,100%);display:grid;grid-template-columns:1.15fr 1fr;overflow:hidden;border-radius:26px;background:#161424;border:1px solid #443261;box-shadow:0 32px 80px #04020b85}
+.cover{background:url(capa.png) center 36% / 100% auto no-repeat,linear-gradient(180deg,#0b0621,#090423);min-height:445px}
+.intro{display:flex;flex-direction:column;justify-content:center;padding:44px}
+.signature{font-weight:800;font-size:11px;letter-spacing:.12em;display:flex;align-items:center;gap:9px;color:#d1c4ff}
+.signature img{width:34px}.signature span{color:#ffe945}
+#entryTitle{margin-top:28px;line-height:1.06;font-size:clamp(26px,3vw,38px);letter-spacing:-.045em}
+#entryCopy{color:#c6c1d9;line-height:1.6;margin:16px 0 26px}
+#login,#first label{background:#793ee6;color:white;border-radius:12px;font-size:16px;font-weight:750;display:flex;align-items:center;justify-content:center;gap:12px;min-height:54px;margin:0;text-align:center}
+#login:hover,#first label:hover{background:#914cff}
+#first button{width:100%;margin-top:10px}.try{margin:20px auto 0;font-size:13px}
+#profile{display:flex;align-items:center;gap:10px;font-size:14px;font-style:normal}
+#profilePic{width:36px;height:36px;border-radius:50%;border:2px solid #b692ff}
+#onAir{display:block;font-size:10px}#logout{padding:7px 10px}
+@media(max-width:760px){#entryCard{display:block;max-width:450px}.cover{min-height:0;aspect-ratio:2;background-size:cover}.intro{padding:24px}.signature{font-size:10px}header{flex-wrap:wrap}#profile{margin-left:auto}}
