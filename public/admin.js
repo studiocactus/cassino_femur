@@ -15,7 +15,7 @@ function mutation(fn){
  if(!owner)throw Error('Use o painel principal para editar.')
  const game=openGame(),now=Date.now()
  game.state(now)
- fn(game,now)
+ return fn(game,now)
  }catch(e){$('notice').textContent=e.message}
 }
 function browserState(){
@@ -42,6 +42,7 @@ function validate(data,month){
  !Array.isArray(data.receipts||[])||!Array.isArray(data.prizes||[])||!(data.prizes||[]).every(p=>p&&typeof p.key==='string')||
  data.picks&&typeof data.picks!=='object')throw Error('Arquivo inválido ou com rodadas pendentes.')
  data.players.sort((a,b)=>b.score-a.score)
+ if(data.opening&&!Array.isArray(data.opening))throw Error('Saldo inicial inválido.')
  return {...data,cool:{}}
 }
 function setupAdmin(){
@@ -87,7 +88,7 @@ function setupAdmin(){
  }catch(err){$('notice').textContent='Não foi possível restaurar. '+err.message}
  }
  const activity=document.createElement('article')
- activity.innerHTML='<h2>Chat ao vivo</h2><div id="events">Aguardando !cass no chat de femo0…</div>'
+ activity.innerHTML='<h2>Chat ao vivo</h2><p>Somente femo0 · <code>!transferir @origem @destino 7</code><br>Use <b>ultimo</b> no lugar do valor para repassar o último dado do !cass.</p><div id="events">Aguardando !cass no chat de femo0…</div>'
  box.before(activity)
  function report(name,text){
  const list=$('events')
@@ -99,6 +100,11 @@ function setupAdmin(){
  if(list.childElementCount>6)list.lastChild.remove()
  }
  const lead=()=>{
+ const base=window.initialRanking
+ const existing=openGame().snapshot()
+ if(base&&base.month===existing.month&&!existing.players.length&&!existing.queue.length&&!existing.history.length&&!existing.log?.length){
+ storeData(JSON.stringify(validate(base,existing.month)))
+ }
  owner=true
  channel=connect((event,now)=>mutation(g=>g.play(event,now)),(...args)=>mutation(g=>g.command(...args)),report)
  return new Promise(()=>{})
@@ -143,6 +149,10 @@ function renderAdmin(s){
  }))
  $('moves').replaceChildren(...log.slice().reverse().map(x=>{
  const line=document.createElement('p')
+ if(x.type==='Transferência'){
+ line.textContent=new Date(x.time).toLocaleString('pt-BR')+' · '+x.name+' → '+x.target+' · '+x.amount+' pts · saldos '+x.score+' e '+x.otherScore
+ return line
+ }
  line.textContent=new Date(x.time).toLocaleString('pt-BR')+' · '+x.name+' · '+(x.source||x.type)+(x.value?' +'+x.value:'')+(x.target?' com '+x.target:'')+' → '+x.score+' pts'
  return line
  }))

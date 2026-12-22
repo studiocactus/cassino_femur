@@ -4,13 +4,49 @@ const month=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'America/Sao_Pau
 const seed=['Dino','Gatãão','João','Didiiii','João de Barco','Riokão','Vic','Blackzera'].map((name,i)=>({name,score:[171,158,151,129,109,89,77,48][i],icon:i%5}))
 
 const initial=read();let db=initial?JSON.parse(initial):{month:month(),players:live?[]:seed,queue:[],history:[],cool:{}}
+function findPlayer(name){
+ const exact=db.players.find(p=>p.name.toLowerCase()===name.toLowerCase())
+ if(exact||!db.opening||!/^\w+$/.test(name))return exact
+ const candidates=db.players.filter(p=>db.opening.some(o=>o.name===p.name)&&
+ p.name.normalize('NFD').replace(/[\u0300-\u036f ]/g,'').toLowerCase()===name.toLowerCase())
+ return candidates.length===1?candidates[0]:undefined
+}
 function save(){write(JSON.stringify(db))}
 function special(now){
  const [y,m,d]=new Date(now).toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'}).split('-').map(Number)
  return d>new Date(Date.UTC(y,m,0)).getUTCDate()-7
 }
-function command(name,body,now){
+function transfer(body,now,id){
+ const parts=body.match(/^!transferir\s+@?(\w{1,25})\s+@?(\w{1,25})\s+([1-9]\d{0,8}|[uú]ltimo)$/iu)
+ if(!parts)return 'Use !transferir @origem @destino 7 ou ultimo'
+ const log=db.log??=[]
+ if(log.some(x=>x.transferId===id))return 'Mensagem já processada.'
+ const from=findPlayer(parts[1]),to=findPlayer(parts[2])
+ if(!from||!to)return 'Confira os dois nomes no ranking.'
+ if(from===to)return 'Escolha dois participantes diferentes.'
+ const last=/^[uú]/iu.test(parts[3])
+ let amount=Number(parts[3]),roll
+ if(last){
+ if(db.queue.some(e=>e.total==null&&findPlayer(e.name)===from&&e.source.startsWith('!cass')))return 'Aguarde o resultado do dado.'
+ roll=log.findLast(x=>x.type==='Dado'&&x.name===from.name&&x.source?.startsWith('!cass'))
+ if(!roll)return 'Nenhuma rodada de !cass registrada para essa pessoa.'
+ if(log.some(x=>x.rollTime===roll.time&&x.name===from.name))return 'O último dado já foi transferido.'
+ amount=roll.value
+ }
+ if(!Number.isSafeInteger(amount)||amount<=0||amount>from.score)return 'Saldo insuficiente ou valor inválido.'
+ from.score-=amount
+ to.score+=amount
+ log.push({time:now,type:'Transferência',transferId:id,name:from.name,target:to.name,amount,score:from.score,otherScore:to.score,rollTime:roll?.time})
+ db.players.sort((a,b)=>b.score-a.score)
+ save()
+ return from.name+' → '+to.name+' · '+amount+' pts transferidos'
+}
+function command(name,body,now,auth){
  tick(now)
+ if(/^!transferir\s/i.test(body)){
+ if(live&&name==='femo0'&&auth?.owner&&auth.id)return transfer(body,now,auth.id)
+ return
+ }
  if(!special(now))return
  const key='@'+name.toLowerCase()
  db.picks??={}
@@ -25,8 +61,8 @@ function command(name,body,now){
  const target=body.match(/^!alvo\s+@?(\w{1,25})$/i)
  const prize=db.prizes?.find(x=>x.key===key&&x.until>=now)
  if(!target||!prize)return
- const p=db.players.find(x=>x.name.toLowerCase()===name.toLowerCase())
- const other=db.players.find(x=>x.name.toLowerCase()===target[1].toLowerCase())
+ const p=findPlayer(name)
+ const other=findPlayer(target[1])
  if(!p||!other||p===other)return
  if(prize.flash)[p.score,other.score]=[other.score,p.score]
  else{
@@ -64,7 +100,7 @@ function tick(now){
  const e=db.queue[0]
  if(now<e.start+3500)break
  if(e.total==null){
- let p=db.players.find(x=>x.name.toLowerCase()===e.name.toLowerCase())
+ let p=findPlayer(e.name)
  if(!p)db.players.push(p={name:e.name,score:0,icon:e.icons[0]})
  p.score+=e.value
  applySpecial(e,p)

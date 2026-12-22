@@ -40,3 +40,11 @@ Após somar o dado, sorte abre dois minutos para `!alvo @login` e transfere meta
 
 Dados/ranking.json contém estado, fila, escolhas, identificadores de contribuições e 30 lançamentos recentes. ranking.txt é uma exportação legível. simulacao.json é separado. O servidor arquiva o mês anterior e mantém o estado anterior em Dados/Backup. Faça cópia externa de Dados antes de atualizar. Não exponha o servidor à internet. Execute `node --test test.cjs` para testar as regras.
 
+## Transferência pelo chat
+
+Somente femo0 com identificação de dono do canal pode escrever no chat:
+
+- `!transferir @thenees @didiiii ultimo` repassa o valor bruto do último dado de !cass do mês registrado pelo sistema para Thenees. Aguarde o resultado. O mesmo dado não pode ser repassado duas vezes por ultimo.
+- `!transferir @thenees @didiiii 7` transfere sete pontos do saldo atual. Cada nova mensagem numérica vale como uma operação independente. Não envie as duas formas para o mesmo repasse.
+
+Os dois participantes devem constar no ranking. Use os nomes completos sem espaços nem acentos para apelidos importados da imagem. Confira os nomes antes de enviar. A página independente mostra o retorno em Chat ao vivo e grava os dois saldos em Movimentações. Não envia resposta pública. O monitoramento exige a aba principal aberta, conectada e ativa. A captura de vídeo deve exibir a tela de alerta para que o público veja a animação.
