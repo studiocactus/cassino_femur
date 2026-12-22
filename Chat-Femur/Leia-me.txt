@@ -1,0 +1,19 @@
+CHAT DO FÊMUR • STREAM ELEMENTS
+
+Abra Instalar.html para copiar cada aba. A prévia é separada e simula o chat continuamente.
+
+1. Duplique o overlay existente para testar e oculte o chat antigo na cópia.
+2. Adicione um Custom Widget e abra o editor de código.
+3. Substitua HTML, CSS, JS e Fields pelo conteúdo dos arquivos correspondentes. Não cole Previa.html. Deixe Data como está.
+4. Comece com 416 × 440 px na escala da captura, abaixo do minigame. Na cena 1920 × 1080, experimente 600 × 634 px com letra de 22 px se a captura corresponder à live inteira de 1334 × 750. Ajuste à área disponível.
+5. Salve, teste o botão Simular conversa e use o emulador de eventos. Confira também no canal antes de trocar a cena.
+
+O widget instalado tem fundo transparente e inclui o ícone do canal. As badges e emotes reais dependem dos dados entregues pelo StreamElements. Os alertas tip-latest não leem a LivePix diretamente. Eventos individuais de pacotes são suprimidos em favor do aviso coletivo. A exclusão de mensagens depende dos eventos de moderação recebidos. O widget não altera pontos do cassino.
+
+Referência https://docs.streamelements.com/overlays/events
+
+Tamanhos e movimento
+Um emote ocupa 112 px. Dois ou três ocupam 56 px cada. Quatro ou mais ocupam 28 px cada. Emotes ao lado de texto usam 28 px. Emojis Unicode em mensagens sem texto seguem as mesmas caixas, com desenho variável conforme a fonte do sistema.
+Ajuste o espaçamento vertical de 0 a 32 px (padrão 8). Emotes e alertas lançam ícones pela direita. Em Fields é possível desligar o efeito, alterar a duração (3 s) e limitar a quantidade simultânea (9). O efeito respeita a preferência do sistema de reduzir movimento.
+
+

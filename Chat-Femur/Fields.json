@@ -1,0 +1,13 @@
+{
+ "fontSize":{"type":"number","label":"Tamanho da letra em pixels","value":15,"min":10,"max":48,"step":1},
+ "spacing":{"type":"slider","label":"Espaçamento vertical (px)","value":8,"min":0,"max":32,"step":1},
+ "showEvents":{"type":"checkbox","label":"Destacar eventos","value":true},
+ "hideCommands":{"type":"checkbox","label":"Ocultar comandos, exceto !cass","value":false},
+ "hideAfter":{"type":"number","label":"Sumir após quantos segundos? 0 mantém","value":0,"min":0,"max":600,"step":1},
+ "floating":{"type":"checkbox","label":"Animar emojis e emotes","value":true},
+ "eventMotion":{"type":"checkbox","label":"Animar ícones dos eventos","value":true}, "particles":{"type":"number","label":"Limite de ícones flutuantes","value":9,"min":2,"max":16,"step":1},
+ "seconds":{"type":"number","label":"Duração em segundos","value":3,"min":1,"max":6,"step":1},
+ "testChat":{"type":"button","label":"Simular conversa","value":"Testar"}
+}
+
+
