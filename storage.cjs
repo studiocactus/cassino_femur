@@ -37,7 +37,7 @@ module.exports=function storage(root,name){
  if(!month)atomic(copy,fs.existsSync(file)?fs.readFileSync(file):json)
  atomic(base+'.json',json)
  if(name==='ranking'){
- const lines=d.players.map(({name,score},i)=>(i+1)+'. '+name+' - '+score+' pts')
+ const lines=d.players.map(({name,score},i)=>(i+1)+'. '+name+' - '+String(score).replace('.',',')+' pts')
  atomic(base+'.txt',['Cassino Femur | '+d.month,...lines].join('\r\n'))
  }
  }

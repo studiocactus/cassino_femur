@@ -32,11 +32,11 @@ function download(data){
 }
 function validate(data,month){
  const validName=n=>typeof n==='string'&&/^[\p{L}\d_ .·-]{1,32}$/u.test(n)&&n.trim()
- const validScore=n=>Number.isSafeInteger(n)&&n>=0&&n<1e12
+ const validScore=n=>typeof n==="number"&&Number.isSafeInteger(n*2)&&n>=0&&n<1e12
  if(data.month!==month)throw Error('Escolha o JSON do mês atual.')
  if(!Array.isArray(data.players)||!data.players.every(p=>validName(p.name)&&validScore(p.score)&&Number.isInteger(p.icon)&&p.icon>=0&&p.icon<=4)||
  new Set(data.players.map(p=>p.name.toLowerCase())).size!==data.players.length||
- !Array.isArray(data.history)||!data.history.every(e=>validName(e.name)&&Number.isInteger(e.sides)&&validScore(e.value)&&typeof e.source==='string'&&!/[<>]/.test(e.source))||
+ !Array.isArray(data.history)||!data.history.every(e=>validName(e.name)&&Number.isInteger(e.sides)&&Number.isInteger(e.value)&&validScore(e.value)&&typeof e.source==='string'&&!/[<>]/.test(e.source))||
  !Array.isArray(data.queue)||data.queue.length||
  !Array.isArray(data.log||[])||!(data.log||[]).every(x=>x&&validName(x.name)&&Number.isSafeInteger(x.time))||
  !Array.isArray(data.receipts||[])||!Array.isArray(data.prizes||[])||!(data.prizes||[]).every(p=>p&&typeof p.key==='string')||
@@ -116,9 +116,9 @@ function setupAdmin(){
 function adjust(name,current){
  const result=prompt('Novo total de pontos de '+name,current??0)
  if(result===null)return
- if(!/^\d{1,10}$/.test(result))return $('notice').textContent='Use um número inteiro positivo ou zero.'
+ if(!/^\d{1,10}([.,][05])?$/.test(result))return $('notice').textContent='Use pontos inteiros ou meios pontos, como 32,5.'
  mutation((g,now)=>{
- g.adjust(name,Number(result),current,now)
+ g.adjust(name,Number(result.replace(",",".")),current,now)
  $('notice').textContent='Placar salvo para '+name+'.'
  })
 }
@@ -130,7 +130,7 @@ function people(){
  row.className='rank'
  row.innerHTML='<b></b><strong></strong><button>Editar</button>'
  row.firstChild.textContent=p.name
- row.children[1].textContent=p.score+' pts'
+ row.children[1].textContent=fmtPoints(p.score)+' pts'
  row.lastChild.onclick=()=>adjust(p.name,p.score)
  return row
  }))
@@ -145,16 +145,16 @@ function renderAdmin(s){
  const log=latest.log||[],rolls=log.filter(e=>e.type==='Dado')
  $('stats').replaceChildren(...[[s.players.length,'Participantes'],[s.players.reduce((n,p)=>n+p.score,0),'Pontos atuais'],[rolls.length,'Rodadas'],[log.filter(e=>e.type==='Ajuste').length,'Ajustes']].map(([n,label])=>{
  const item=document.createElement('div')
- item.innerHTML='<strong>'+n+'</strong>'+label
+ item.innerHTML='<strong>'+fmtPoints(n)+'</strong>'+label
  return item
  }))
  $('moves').replaceChildren(...log.slice().reverse().map(x=>{
  const line=document.createElement('p')
  if(x.type==='Transferência'){
- line.textContent=new Date(x.time).toLocaleString('pt-BR')+' · '+x.name+' → '+x.target+' · '+x.amount+' pts · saldos '+x.score+' e '+x.otherScore
+ line.textContent=new Date(x.time).toLocaleString('pt-BR')+' · '+x.name+' → '+x.target+' · '+x.amount+' pts · saldos '+fmtPoints(x.score)+' e '+fmtPoints(x.otherScore)
  return line
  }
- line.textContent=new Date(x.time).toLocaleString('pt-BR')+' · '+x.name+' · '+(x.source||x.type)+(x.value?' +'+x.value:'')+(x.target?' com '+x.target:'')+' → '+x.score+' pts'
+ line.textContent=new Date(x.time).toLocaleString('pt-BR')+' · '+x.name+' · '+(x.source||x.type)+(x.value?' +'+x.value:'')+(x.target?' com '+x.target:'')+' → '+fmtPoints(x.score)+' pts'
  return line
  }))
  archiveKeys=Object.keys(localStorage).filter(k=>k.startsWith(storageKey+'.'))
@@ -217,7 +217,14 @@ async function enter(){
  account=updated;showAccount()
  }catch{$('onAir').textContent='Sem atualização'}
  },60000)
- if(account.role==='admin'||obs||localStorage.getItem(storageKey))return launchPanel()
+ if(account.role==='admin'||obs)return launchPanel()
+ const existing=openGame().snapshot()
+ const base=account.opening
+ if(base&&base.month===existing.month&&!existing.players.length&&!existing.queue.length&&!existing.log?.length&&!existing.history.length){
+ const checked=validate(base,existing.month)
+ storeData(JSON.stringify(checked))
+ }
+ if(localStorage.getItem(storageKey))return launchPanel()
  gate('Prepare a temporada','Olá, '+account.name+'! Importe o JSON do mês ou comece com o placar zerado. Os dados ficam neste navegador.')
  $('first').hidden=false
  $('firstFile').onchange=async e=>{
@@ -285,7 +292,7 @@ function watchPanel(){
  if(data.event)data.event.age=now-data.event.start
  render(data)
  const points=data.players.reduce((n,p)=>n+p.score,0)
- info.textContent='Somente leitura · '+data.players.length+' participantes · '+points+' pontos · atualizado às '+new Date(data.at).toLocaleTimeString('pt-BR')
+ info.textContent='Somente leitura · '+data.players.length+' participantes · '+fmtPoints(points)+' pontos · atualizado às '+new Date(data.at).toLocaleTimeString('pt-BR')
  if(now-data.at>45000)$('status').textContent='Sem atualização recente'
  }catch{$('status').textContent='Sem conexão com o painel'}
  finally{setTimeout(refresh,document.hidden?15000:4000)}

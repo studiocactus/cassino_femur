@@ -22,7 +22,7 @@ function broadcast(s){
  function card(p,i){
  const div=document.createElement('div')
  div.className='slot'
- div.innerHTML='<small>'+(i+1)+'º</small><img src="'+s.icons[p.icon]+'"><b></b><strong>'+p.score+' <em>pts</em></strong>'
+ div.innerHTML='<small>'+(i+1)+'º</small><img src="'+s.icons[p.icon]+'"><b></b><strong>'+fmtPoints(p.score)+' <em>pts</em></strong>'
  div.querySelector('b').textContent=p.name
  return div
  }

@@ -1,3 +1,4 @@
+function fmtPoints(n){return String(n).replace(".",",")}
 function createGame(read,write,r,live=false){
 const icons=[0,1,2,3,4].map(i=>"art/"+i+".png")
 const month=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'}).slice(0,7)
@@ -162,7 +163,7 @@ function play({name,sub,mode,amount,receipt,flash=false},now){
 function adjust(name,score,expected,now){
  tick(now)
  const p=db.players.find(x=>x.name.toLowerCase()===name.toLowerCase())
- if(!Number.isSafeInteger(score)||score<0||score>1e9||!name.trim()||(!p&&!/^[\p{L}\d_ .-]{1,25}$/u.test(name))||(p?.score??null)!==expected)throw Error('Confira o nome e os pontos. O placar pode ter mudado.')
+ if(!Number.isSafeInteger(score*2)||typeof score!=="number"||score<0||score>1e9||!name.trim()||(!p&&!/^[\p{L}\d_ .-]{1,25}$/u.test(name))||(p?.score??null)!==expected)throw Error('Confira o nome e os pontos. O placar pode ter mudado.')
  if(!p)db.players.push({name,score,icon:0})
  else p.score=score
  ;(db.log??=[]).push({time:now,type:'Ajuste',name,previous:expected,score})

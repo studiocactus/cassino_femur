@@ -82,3 +82,15 @@ test('Acompanhamento sem acesso a tokens ou alterações do ranking',async()=>{
  assert.equal(result.players[0].score,4)
  assert(!('token' in result))
 })
+test('Meio ponto sobrevive à importação, espelhamento e próxima rodada',()=>{
+ const {snapshot}=require('./lib/mirror.cjs')
+ let db
+ const game=require('./public/game.js')(()=>db,data=>db=data,(a,b)=>b?5:0,true)
+ const t=Date.now()
+ game.adjust('Teste',32.5,null,t)
+ game.play({mode:'Trinca',name:'teste',sub:true},t)
+ const state=game.state(t+4000)
+ assert.equal(snapshot(state).players[0].score,37.5)
+ assert.equal(snapshot(state).event.total,37.5)
+ assert.equal(JSON.parse(db).players.length,1)
+})
