@@ -1,6 +1,59 @@
 (()=>{
 const root=document.getElementById('fchat'),feed=document.getElementById('feed')
-let options={},currency='BRL'
+const defaults={"widthPct":100,"heightPct":100,"anchor":"left","direction":"bottom","limit":30,"spacing":8,"insetPx":0,"hideAfter":0,"chatFont":"Onest","fontSize":15,"weight":"500","leading":135,"ink":"#faf9ff","mention":"#a2faff","mentionBg":"#44316d","shadow":true,"names":true,"badges":true,"badgeSize":108,"nameWeight":"800","nameMode":"role","fixed":"#51edff","broadcaster":"#ffe47b","moderator":"#6affbd","vip":"#ff91da","subscriber":"#bca1ff","surface":"gradient","base":"#0a0b20","end":"#110d26","opacity":94,"radius":7,"stripe":3,"padX":10,"padY":4,"enter":"rise","enterMs":280,"leave":"fade","leaveMs":280,"large":112,"medium":56,"small":28,"floating":true,"eventMotion":true,"particles":9,"seconds":3,"messages":true,"hideCommands":false,"blocked":"","showEvents":true,"icons":true,"eventBg":"#14112b","eventInk":"#faf9ff","eventOpacity":100,"eventRadius":8,"eventBorder":1,"eventSize":100,"audio":false,"volume":65,"followOn":true,"followLabel":"NOVO SEGUIDOR","followColor":"#ff84cb","followSound":"","followVolume":100,"subOn":true,"subLabel":"NOVO SUB","subColor":"#bc9aff","subSound":"","subVolume":100,"renewOn":true,"renewLabel":"SUB RENOVADO","renewColor":"#bc9aff","renewSound":"","renewVolume":100,"giftOn":true,"giftLabel":"SUB DE PRESENTE","giftColor":"#ffd75d","giftSound":"","giftVolume":100,"bulkOn":true,"bulkLabel":"SUBS PARA A COMUNIDADE","bulkColor":"#ffd75d","bulkMin":0,"bulkSound":"","bulkVolume":100,"bitsOn":true,"bitsLabel":"BITS","bitsColor":"#79ffc0","bitsMin":0,"bitsSound":"","bitsVolume":100,"raidOn":true,"raidLabel":"RAID NA ÁREA","raidColor":"#55f6ff","raidMin":0,"raidSound":"","raidVolume":100,"tipOn":true,"tipLabel":"DOAÇÃO","tipColor":"#ffad72","tipMin":0,"tipSound":"","tipVolume":100}
+let options={...defaults},currency='BRL'
+const motions={fade:'none',rise:'translateY(16px)',left:'translateX(-50px)',right:'translateX(50px)',pop:'scale(.75)'}
+function motion(row,exit){
+ const key=exit?'leave':'enter',transform=motions[options[key]]
+ if(!transform||reduced.matches)return
+ const frames=[{opacity:0,transform},{opacity:1,transform:'none'}]
+ return row.animate(exit?frames.reverse():frames,{duration:+options[key+'Ms'],easing:exit?'ease-in':'ease-out'})
+}
+function dismiss(row){
+ if(!row.isConnected||row.dataset.leaving)return
+ clearTimeout(row.timer)
+ const anim=motion(row,true)
+ if(!anim)return row.remove()
+ row.dataset.leaving='1'
+ anim.onfinish=()=>row.remove()
+}
+function configure(data){
+ options={...defaults}
+ for(const [k,v] of Object.entries(data)){
+ if(v==null)continue
+ options[k]=typeof defaults[k]==='boolean'?[true,'true',1,'1'].includes(v):v
+ }
+ const o=options,s=root.style
+ const mix=(c,n)=>'color-mix(in srgb,'+c+' '+n+'%,transparent)'
+ const bg=mix(o.base,o.opacity)
+ s.width=o.widthPct+'%';s.height=o.heightPct+'%'
+ s.marginLeft=o.anchor==='left'?'0':'auto'
+ s.marginRight=o.anchor==='right'?'0':'auto'
+ s.marginTop=o.direction==='top'?'0':'auto'
+ s.padding=o.insetPx+'px'
+ feed.style.flexDirection=o.direction==='top'?'column-reverse':'column'
+ s.fontWeight=o.weight;s.lineHeight=o.leading/100;s.color=o.ink
+ s.setProperty('--block',o.surface==='none'?'transparent':o.surface==='solid'?bg:'linear-gradient(95deg,'+bg+','+mix(o.end,o.opacity*.45)+')')
+ for(const k of ['spacing','radius','stripe','padX','padY','eventRadius','eventBorder'])s.setProperty('--'+k,o[k]+'px')
+ for(const k of ['mention','mentionBg','nameWeight','eventInk'])s.setProperty('--'+k,o[k])
+ s.setProperty('--eventBg',mix(o.eventBg,o.eventOpacity))
+ s.setProperty('--badgeSize',o.badgeSize/100+'em')
+ s.setProperty('--eventSize',o.eventSize+'%')
+ s.setProperty('--shadow',o.shadow?'0 1px 2px #000':'none')
+}
+const tests={
+ follow:['follower-latest',{}],sub:['subscriber-latest',{}],renew:['subscriber-latest',{amount:6}],
+ gift:['subscriber-latest',{gifted:true,sender:'Paula'}],bulk:['subscriber-latest',{bulkGifted:true,amount:10}],
+ bits:['cheer-latest',{amount:500}],raid:['raid-latest',{amount:42}],tip:['tip-latest',{amount:20}]
+}
+function playSound(key){
+ const url=options[key+'Sound']
+ if(!options.audio||!/^https:\/\//i.test(url))return
+ const sound=new Audio(url)
+ sound.volume=Math.min(1,Math.max(0,options.volume*options[key+'Volume']/10000))
+ sound.play().catch(()=>console.warn('Som indisponível',key))
+}
+
 const palette=['#51edff','#ff91da','#ffe47b','#bca1ff','#89f5b3','#ffae80']
 const paths={
  heart:'M12 21 3 12C-3 4 7-1 12 6 17-1 27 4 21 12Z',
@@ -37,17 +90,19 @@ function picture(parent,url,cls,alt){
 function trim(){
  if(!feed.clientHeight)return
  const gap=parseFloat(getComputedStyle(feed).rowGap)||0
- let used=-gap
+ let used=-gap,total=0
  for(const row of [...feed.children].reverse()){
- used+=row.getBoundingClientRect().height+gap
- if(used>feed.clientHeight+1&&row!==feed.lastChild)row.remove()
+ if(row.dataset.leaving)continue
+ total++;used+=row.offsetHeight+gap
+ if((total>options.limit||used>feed.clientHeight+1)&&row!==feed.lastChild)dismiss(row)
  }
 }
 new ResizeObserver(trim).observe(feed)
 function finish(row){
  if(row.getBoundingClientRect().height>feed.clientHeight){row.style.maxHeight=feed.clientHeight+'px';row.style.overflow='hidden'}
  trim()
- if(+options.hideAfter>0)setTimeout(()=>row.remove(),1000*options.hideAfter)
+ motion(row,false)
+ if(+options.hideAfter>0)row.timer=setTimeout(()=>dismiss(row),1000*options.hideAfter)
 }
 const trail=node(root,'div','trail')
 trail.setAttribute('aria-hidden','true')
@@ -202,15 +257,18 @@ function rich(parent,text){
 const segmenter=Intl.Segmenter?new Intl.Segmenter('pt',{granularity:'grapheme'}):{segment:s=>Array.from(s,segment=>({segment}))}
 function chat(d){
  const text=String(d.text||d.message?.text||''),name=d.displayName||d.nick||'Chat'
+ if(!options.messages||String(options.blocked).toLowerCase().split(',').some(x=>x.trim().replace(/^@/,'')===String(d.nick||name).toLowerCase()))return
  if(!text||options.hideCommands&&/^!(?!cass\b)/i.test(text))return
  const row=node(feed,'div','line')
  row.dataset.msg=d.msgId||'';row.dataset.user=d.userId||''
  const badges=Array.isArray(d.badges)?d.badges:[]
  const roles=badges.map(x=>x.type)
- const tone=roles.includes('broadcaster')?'#ffe47b':roles.includes('moderator')?'#6affbd':roles.includes('vip')?'#ff91da':palette[Array.from(name).reduce((h,c)=>h+c.codePointAt(0),0)%palette.length]
+ const role=['broadcaster','moderator','vip','subscriber'].find(r=>roles.includes(r))
+ const twitch=d.displayColor||d.color||d.tags?.color
+ const tone=options.nameMode==='fixed'?options.fixed:options.nameMode==='twitch'&&/^#[a-f0-9]{6}$/i.test(twitch)?twitch:role?options[role]:palette[Array.from(name).reduce((h,c)=>h+c.codePointAt(0),0)%palette.length]
  row.style.setProperty('--tone',tone)
- for(const b of badges)picture(row,b.url,'badge',b.description||b.type)
- node(row,'span','nick',name)
+ if(options.badges)for(const b of badges)picture(row,b.url,'badge',b.description||b.type)
+ if(options.names)node(row,'span','nick',name)
  const parts=[],chars=Array.from(text)
  let cursor=0,count=0,only=true
  function plain(str){
@@ -245,7 +303,7 @@ function chat(d){
  parts.push({em,raw:chars.slice(start,end).join('')});count++;cursor=end
  }
  lookup(chars.slice(cursor).join(''))
- const size=only&&count===1?112:only&&count<=3&&count>0?56:28
+ const size=only&&count===1?+options.large:only&&count<=3&&count>0?+options.medium:+options.small
  row.style.setProperty('--emote',size+'px')
  if(only&&count)row.classList.add('emotes-only')
  for(const part of parts){
@@ -260,15 +318,19 @@ function chat(d){
  if(count)floatUp([...row.querySelectorAll('.emote,.emoji')],Math.min(6,count+2))
  finish(row)
 }
-function banner(icon,color,label,who,value){
+function banner(key,icon,who,value){
+ if(!options[key+'On'])return
+ const color=options[key+'Color'],label=options[key+'Label']
+ playSound(key)
  const row=node(feed,'div','event')
  row.style.setProperty('--tone',color)
- row.style.setProperty('--wash','color-mix(in srgb,'+color+' 25%,#100d29)')
+ row.style.setProperty('--wash','color-mix(in srgb,color-mix(in srgb,'+color+' 25%,'+options.eventBg+') '+options.eventOpacity+'%,transparent)')
  row.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="'+paths[icon]+'"/></svg>'
  const body=node(row,'div')
  node(body,'small','',label);node(body,'b','',who)
  if(value)node(row,'strong','',value)
- floatUp([row.querySelector('svg')],icon==='gift'?6:4,color)
+ if(!options.icons)row.querySelector('svg').remove()
+ else floatUp([row.querySelector('svg')],icon==='gift'?6:4,color)
  finish(row)
 }
 function receive({listener,event:e={}}){
@@ -279,21 +341,29 @@ function receive({listener,event:e={}}){
  return
  }
  if(listener==='event:test'||listener==='widget-button'||e.listener==='widget-button'){
- if((e.field||e.data?.field)==='testChat')sample()
+ const field=e.field||e.data?.field||''
+ if(field==='testChat')sample()
+ if(field==='clearChat'){feed.replaceChildren();trail.replaceChildren()}
+ const key=field.slice(0,-4)
+ if(field.endsWith('Test')&&Object.hasOwn(tests,key)){
+ const [listener,event]=tests[key]
+ receive({listener,event:{name:'Thenees',...event,amount:Math.max(event.amount||1,options[key+'Min']||0)}})
+ }
  return
  }
  if(options.showEvents===false)return
  const n=Number(e.amount)||1,name=e.name||'Anônimo'
- switch(listener){
- case 'follower-latest':return banner('heart','#ff84cb','NOVO SEGUIDOR',name)
- case 'subscriber-latest':
- if(e.bulkGifted)return banner('gift','#ffd75d','SUBS PARA A COMUNIDADE',e.sender||name,n+'×')
- if(e.isCommunityGift)return
- if(e.gifted)return banner('gift','#ffd75d','SUB DE PRESENTE',(e.sender||'Anônimo')+' → '+name)
- return banner('star','#bc9aff',n>1?'SUB RENOVADO':'NOVO SUB',name,n>1?n+' meses':'')
- case 'raid-latest':return banner('bolt','#55f6ff','RAID NA ÁREA',name,'+'+n)
- case 'cheer-latest':return banner('gem','#79ffc0','BITS',name,n.toLocaleString('pt-BR'))
- case 'tip-latest':return banner('crown','#ffad72','DOAÇÃO',name,new Intl.NumberFormat('pt-BR',{style:'currency',currency}).format(n))
+ const key=listener==='subscriber-latest'?(e.bulkGifted?'bulk':e.isCommunityGift?null:e.gifted?'gift':n>1?'renew':'sub'):
+ {'follower-latest':'follow','raid-latest':'raid','cheer-latest':'bits','tip-latest':'tip'}[listener]
+ if(!key||n<options[key+'Min'])return
+ switch(key){
+ case 'follow':return banner(key,'heart',name)
+ case 'bulk':return banner(key,'gift',e.sender||name,n+'×')
+ case 'gift':return banner(key,'gift',(e.sender||'Anônimo')+' → '+name)
+ case 'sub':case 'renew':return banner(key,'star',name,n>1?n+' meses':'')
+ case 'raid':return banner(key,'bolt',name,'+'+n)
+ case 'bits':return banner(key,'gem',name,n.toLocaleString('pt-BR'))
+ case 'tip':return banner(key,'crown',name,new Intl.NumberFormat('pt-BR',{style:'currency',currency}).format(n))
  }
 }
 function sample(){
@@ -327,10 +397,10 @@ function applyFont(value){
  document.head.append(link)
 }
 window.addEventListener('onWidgetLoad',({detail})=>{
- options=detail.fieldData||{}
+ configure(detail.fieldData||{})
  applyFont(options.chatFont)
  root.style.setProperty('--size',(+options.fontSize||15)+'px')
- root.style.setProperty('--spacing',Math.min(32,Math.max(0,Number(options.spacing??8)))+'px')
+
  trim()
  if(/^[A-Z]{3}$/.test(detail.currency?.code))currency=detail.currency.code
 })

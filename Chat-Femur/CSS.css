@@ -2,24 +2,23 @@ html,body{background:transparent;margin:0;height:100%;overflow:hidden}
 #fchat,#fchat *{box-sizing:border-box}
 #fchat{--size:15px;position:absolute;inset:0;display:flex;flex-direction:column;font:550 var(--size)/1.35 var(--chat-font,"Onest"),"Segoe UI",Arial,sans-serif;color:#faf9ff;isolation:isolate}
 #feed{display:flex;flex-direction:column;justify-content:flex-end;gap:var(--spacing,8px);flex:1;min-height:0;overflow:hidden}
-#feed>div{flex:none;position:relative;animation:arrive .28s ease-out both;overflow-wrap:anywhere}
-#feed .line{padding:.26em .55em .3em .66em;background:linear-gradient(95deg,#0a0b20ee,#100e28bc 80%,#110d2666);border-radius:.18em .48em .48em .18em;border-left:.18em solid var(--tone);text-shadow:0 1px 2px #000}
-#feed .nick{font-weight:800;color:var(--tone);margin-right:.43em}
+#feed>div{flex:none;position:relative;overflow-wrap:anywhere}
+#feed .line{padding:var(--padY) var(--padX);background:var(--block);border-radius:var(--radius);border-left:var(--stripe) solid var(--tone);text-shadow:var(--shadow)}
+#feed .nick{font-weight:var(--nameWeight);color:var(--tone);margin-right:.43em}
 #feed img{vertical-align:middle;object-fit:contain}
-#feed .badge{width:1.08em;height:1.08em;margin:0 .21em .14em 0}
+#feed .badge{width:var(--badgeSize);height:var(--badgeSize);margin:0 .21em .14em 0}
 #feed .emote{width:auto;height:var(--emote);max-width:100%;margin:-.16em .06em -.05em}
 #feed .emotes-only .emote,#feed .emoji{display:inline-block;vertical-align:middle;width:var(--emote);height:var(--emote);margin:0 2px;object-fit:contain}
 #feed .emoji{font:normal calc(var(--emote)*.85)/var(--emote) "Segoe UI Emoji","Apple Color Emoji",sans-serif;text-align:center;text-shadow:none}
-#feed mark{background:#8865ee44;color:#a2faff;padding:0 .13em;border-radius:.2em}
-#feed .event{display:flex;align-items:center;gap:.68em;min-height:3.28em;background:linear-gradient(105deg,var(--wash),#14112b 69%);padding:.36em .75em;border:1px solid var(--tone);border-radius:.55em;box-shadow:inset 0 0 14px #ffffff08;overflow:hidden}
+#feed mark{background:var(--mentionBg);color:var(--mention);padding:0 .13em;border-radius:.2em}
+#feed .event{display:flex;align-items:center;gap:.68em;min-height:3.28em;background:linear-gradient(105deg,var(--wash),var(--eventBg) 69%);padding:.36em .75em;color:var(--eventInk);font-size:var(--eventSize);line-height:1.35;border:var(--eventBorder) solid var(--tone);border-radius:var(--eventRadius);box-shadow:inset 0 0 14px #ffffff08;overflow:hidden}
 #feed .event:after{content:"";position:absolute;right:-.32em;top:0;bottom:0;width:2.3em;transform:skew(-25deg);background:repeating-linear-gradient(90deg,var(--tone) 0 .34em,transparent .34em .6em);opacity:.18}
 #feed svg{width:1.82em;flex:none;fill:var(--tone);filter:drop-shadow(0 0 5px var(--tone))}
 #feed .event div{min-width:0;flex:1;z-index:1}
 #feed .event small{display:block;font-size:.7em;font-weight:700;letter-spacing:.13em;color:var(--tone)}
 #feed .event b{font-weight:800;font-size:1.05em}
-#feed .event strong{font-size:1.17em;font-weight:700;font-style:italic;white-space:nowrap;color:var(--tone);padding-right:.25em;z-index:1}
-@keyframes arrive{from{opacity:0;transform:translateY(.8em)}to{opacity:1;transform:none}}
-@media(prefers-reduced-motion:reduce){#feed>div{animation:none}}
+#feed .event strong{font-size:1.17em;font-weight:700;font-style:italic;max-width:45%;color:var(--tone);padding-right:.25em;z-index:1}
+
 
 #fchat .trail{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:5}
 #fchat .spark{position:absolute;right:0;bottom:0;display:grid;place-items:center;opacity:0;filter:drop-shadow(0 2px 3px #080322aa);line-height:1}

@@ -1,14 +1,835 @@
 {
- "chatFont":{"type":"googleFont","label":"Fonte do chat · Google Fonts","value":"Onest"},
- "fontSize":{"type":"number","label":"Tamanho da letra em pixels","value":15,"min":10,"max":48,"step":1},
- "spacing":{"type":"slider","label":"Espaçamento vertical (px)","value":8,"min":0,"max":32,"step":1},
- "showEvents":{"type":"checkbox","label":"Destacar eventos","value":true},
- "hideCommands":{"type":"checkbox","label":"Ocultar comandos, exceto !cass","value":false},
- "hideAfter":{"type":"number","label":"Sumir após quantos segundos? 0 mantém","value":0,"min":0,"max":600,"step":1},
- "floating":{"type":"checkbox","label":"Animar emojis e emotes","value":true},
- "eventMotion":{"type":"checkbox","label":"Animar ícones dos eventos","value":true}, "particles":{"type":"number","label":"Limite de ícones flutuantes","value":9,"min":2,"max":16,"step":1},
- "seconds":{"type":"number","label":"Duração em segundos","value":3,"min":1,"max":6,"step":1},
- "testChat":{"type":"button","label":"Simular conversa","value":"Testar"}
+  "testChat": {
+    "type": "button",
+    "label": "Simular conversa e cassino",
+    "value": "Testar",
+    "group": "01 · Área e quantidade"
+  },
+  "clearChat": {
+    "type": "button",
+    "label": "Limpar prévia do chat",
+    "value": "Testar",
+    "group": "01 · Área e quantidade"
+  },
+  "widthPct": {
+    "type": "slider",
+    "label": "Largura da área (%)",
+    "value": 100,
+    "group": "01 · Área e quantidade",
+    "min": 20,
+    "max": 100,
+    "step": 1
+  },
+  "heightPct": {
+    "type": "slider",
+    "label": "Altura da área (%)",
+    "value": 100,
+    "group": "01 · Área e quantidade",
+    "min": 20,
+    "max": 100,
+    "step": 1
+  },
+  "anchor": {
+    "type": "dropdown",
+    "label": "Alinhamento horizontal",
+    "value": "left",
+    "group": "01 · Área e quantidade",
+    "options": {
+      "left": "Esquerda",
+      "center": "Centro",
+      "right": "Direita"
+    }
+  },
+  "direction": {
+    "type": "dropdown",
+    "label": "Mensagens novas",
+    "value": "bottom",
+    "group": "01 · Área e quantidade",
+    "options": {
+      "bottom": "Embaixo",
+      "top": "Em cima"
+    }
+  },
+  "limit": {
+    "type": "slider",
+    "label": "Máximo de mensagens e eventos",
+    "value": 30,
+    "group": "01 · Área e quantidade",
+    "min": 1,
+    "max": 100,
+    "step": 1
+  },
+  "spacing": {
+    "type": "slider",
+    "label": "Espaçamento vertical (px)",
+    "value": 8,
+    "group": "01 · Área e quantidade",
+    "min": 0,
+    "max": 60,
+    "step": 1
+  },
+  "insetPx": {
+    "type": "slider",
+    "label": "Margem interna (px)",
+    "value": 0,
+    "group": "01 · Área e quantidade",
+    "min": 0,
+    "max": 50,
+    "step": 1
+  },
+  "hideAfter": {
+    "type": "number",
+    "label": "Tempo na tela em segundos (0 mantém)",
+    "value": 0,
+    "group": "01 · Área e quantidade",
+    "min": 0,
+    "max": 600,
+    "step": 1
+  },
+  "chatFont": {
+    "type": "googleFont",
+    "label": "Fonte do chat · Google Fonts",
+    "value": "Onest",
+    "group": "02 · Fonte e texto"
+  },
+  "fontSize": {
+    "type": "slider",
+    "label": "Tamanho da letra (px)",
+    "value": 15,
+    "group": "02 · Fonte e texto",
+    "min": 10,
+    "max": 64,
+    "step": 1
+  },
+  "weight": {
+    "type": "dropdown",
+    "label": "Peso da mensagem",
+    "value": "500",
+    "group": "02 · Fonte e texto",
+    "options": {
+      "400": "Normal",
+      "500": "Médio",
+      "600": "Seminegrito",
+      "700": "Negrito",
+      "800": "Extranegrito",
+      "900": "Pesado"
+    }
+  },
+  "leading": {
+    "type": "slider",
+    "label": "Altura da linha (%)",
+    "value": 135,
+    "group": "02 · Fonte e texto",
+    "min": 100,
+    "max": 200,
+    "step": 1
+  },
+  "ink": {
+    "type": "colorpicker",
+    "label": "Texto da mensagem",
+    "value": "#faf9ff",
+    "group": "02 · Fonte e texto"
+  },
+  "mention": {
+    "type": "colorpicker",
+    "label": "Menções com @",
+    "value": "#a2faff",
+    "group": "02 · Fonte e texto"
+  },
+  "mentionBg": {
+    "type": "colorpicker",
+    "label": "Fundo das menções",
+    "value": "#44316d",
+    "group": "02 · Fonte e texto"
+  },
+  "shadow": {
+    "type": "checkbox",
+    "label": "Sombra do texto",
+    "value": true,
+    "group": "02 · Fonte e texto"
+  },
+  "names": {
+    "type": "checkbox",
+    "label": "Mostrar nomes",
+    "value": true,
+    "group": "03 · Nomes e badges"
+  },
+  "badges": {
+    "type": "checkbox",
+    "label": "Mostrar badges",
+    "value": true,
+    "group": "03 · Nomes e badges"
+  },
+  "badgeSize": {
+    "type": "slider",
+    "label": "Tamanho das badges (%)",
+    "value": 108,
+    "group": "03 · Nomes e badges",
+    "min": 50,
+    "max": 220,
+    "step": 1
+  },
+  "nameWeight": {
+    "type": "dropdown",
+    "label": "Peso dos nomes",
+    "value": "800",
+    "group": "03 · Nomes e badges",
+    "options": {
+      "400": "Normal",
+      "500": "Médio",
+      "600": "Seminegrito",
+      "700": "Negrito",
+      "800": "Extranegrito",
+      "900": "Pesado"
+    }
+  },
+  "nameMode": {
+    "type": "dropdown",
+    "label": "Cor dos nomes e da faixa",
+    "value": "role",
+    "group": "03 · Nomes e badges",
+    "options": {
+      "role": "Cargo e paleta",
+      "twitch": "Cor da Twitch",
+      "fixed": "Cor única"
+    }
+  },
+  "fixed": {
+    "type": "colorpicker",
+    "label": "Cor única",
+    "value": "#51edff",
+    "group": "03 · Nomes e badges"
+  },
+  "broadcaster": {
+    "type": "colorpicker",
+    "label": "Dono do canal",
+    "value": "#ffe47b",
+    "group": "03 · Nomes e badges"
+  },
+  "moderator": {
+    "type": "colorpicker",
+    "label": "Moderadores",
+    "value": "#6affbd",
+    "group": "03 · Nomes e badges"
+  },
+  "vip": {
+    "type": "colorpicker",
+    "label": "VIPs",
+    "value": "#ff91da",
+    "group": "03 · Nomes e badges"
+  },
+  "subscriber": {
+    "type": "colorpicker",
+    "label": "Inscritos",
+    "value": "#bca1ff",
+    "group": "03 · Nomes e badges"
+  },
+  "surface": {
+    "type": "dropdown",
+    "label": "Fundo",
+    "value": "gradient",
+    "group": "04 · Blocos de mensagem",
+    "options": {
+      "gradient": "Degradê",
+      "solid": "Cor sólida",
+      "none": "Transparente"
+    }
+  },
+  "base": {
+    "type": "colorpicker",
+    "label": "Cor inicial",
+    "value": "#0a0b20",
+    "group": "04 · Blocos de mensagem"
+  },
+  "end": {
+    "type": "colorpicker",
+    "label": "Cor final",
+    "value": "#110d26",
+    "group": "04 · Blocos de mensagem"
+  },
+  "opacity": {
+    "type": "slider",
+    "label": "Opacidade do fundo (%)",
+    "value": 94,
+    "group": "04 · Blocos de mensagem",
+    "min": 0,
+    "max": 100,
+    "step": 1
+  },
+  "radius": {
+    "type": "slider",
+    "label": "Cantos arredondados (px)",
+    "value": 7,
+    "group": "04 · Blocos de mensagem",
+    "min": 0,
+    "max": 40,
+    "step": 1
+  },
+  "stripe": {
+    "type": "slider",
+    "label": "Faixa lateral (px)",
+    "value": 3,
+    "group": "04 · Blocos de mensagem",
+    "min": 0,
+    "max": 12,
+    "step": 1
+  },
+  "padX": {
+    "type": "slider",
+    "label": "Espaço horizontal (px)",
+    "value": 10,
+    "group": "04 · Blocos de mensagem",
+    "min": 0,
+    "max": 40,
+    "step": 1
+  },
+  "padY": {
+    "type": "slider",
+    "label": "Espaço vertical (px)",
+    "value": 4,
+    "group": "04 · Blocos de mensagem",
+    "min": 0,
+    "max": 30,
+    "step": 1
+  },
+  "enter": {
+    "type": "dropdown",
+    "label": "Entrada",
+    "value": "rise",
+    "group": "05 · Entrada e saída",
+    "options": {
+      "none": "Sem animação",
+      "fade": "Desvanecer",
+      "rise": "Por baixo",
+      "left": "Pela esquerda",
+      "right": "Pela direita",
+      "pop": "Zoom"
+    }
+  },
+  "enterMs": {
+    "type": "slider",
+    "label": "Duração da entrada (ms)",
+    "value": 280,
+    "group": "05 · Entrada e saída",
+    "min": 50,
+    "max": 1500,
+    "step": 1
+  },
+  "leave": {
+    "type": "dropdown",
+    "label": "Saída",
+    "value": "fade",
+    "group": "05 · Entrada e saída",
+    "options": {
+      "none": "Sem animação",
+      "fade": "Desvanecer",
+      "rise": "Por baixo",
+      "left": "Pela esquerda",
+      "right": "Pela direita",
+      "pop": "Zoom"
+    }
+  },
+  "leaveMs": {
+    "type": "slider",
+    "label": "Duração da saída (ms)",
+    "value": 280,
+    "group": "05 · Entrada e saída",
+    "min": 50,
+    "max": 1500,
+    "step": 1
+  },
+  "large": {
+    "type": "slider",
+    "label": "Um emote (px)",
+    "value": 112,
+    "group": "06 · Emotes e efeitos",
+    "min": 24,
+    "max": 180,
+    "step": 1
+  },
+  "medium": {
+    "type": "slider",
+    "label": "Dois ou três (px)",
+    "value": 56,
+    "group": "06 · Emotes e efeitos",
+    "min": 16,
+    "max": 112,
+    "step": 1
+  },
+  "small": {
+    "type": "slider",
+    "label": "Com texto ou quatro e mais (px)",
+    "value": 28,
+    "group": "06 · Emotes e efeitos",
+    "min": 12,
+    "max": 80,
+    "step": 1
+  },
+  "floating": {
+    "type": "checkbox",
+    "label": "Animar emojis e emotes",
+    "value": true,
+    "group": "06 · Emotes e efeitos"
+  },
+  "eventMotion": {
+    "type": "checkbox",
+    "label": "Animar ícones dos eventos",
+    "value": true,
+    "group": "06 · Emotes e efeitos"
+  },
+  "particles": {
+    "type": "slider",
+    "label": "Máximo de ícones flutuantes",
+    "value": 9,
+    "group": "06 · Emotes e efeitos",
+    "min": 2,
+    "max": 16,
+    "step": 1
+  },
+  "seconds": {
+    "type": "slider",
+    "label": "Duração do efeito (s)",
+    "value": 3,
+    "group": "06 · Emotes e efeitos",
+    "min": 1,
+    "max": 6,
+    "step": 1
+  },
+  "messages": {
+    "type": "checkbox",
+    "label": "Exibir mensagens do chat",
+    "value": true,
+    "group": "07 · Filtros"
+  },
+  "hideCommands": {
+    "type": "checkbox",
+    "label": "Ocultar comandos, exceto !cass",
+    "value": false,
+    "group": "07 · Filtros"
+  },
+  "blocked": {
+    "type": "text",
+    "label": "Ocultar contas (separe por vírgulas)",
+    "value": "",
+    "group": "07 · Filtros"
+  },
+  "showEvents": {
+    "type": "checkbox",
+    "label": "Exibir eventos",
+    "value": true,
+    "group": "08 · Eventos e áudio"
+  },
+  "icons": {
+    "type": "checkbox",
+    "label": "Mostrar ícones",
+    "value": true,
+    "group": "08 · Eventos e áudio"
+  },
+  "eventBg": {
+    "type": "colorpicker",
+    "label": "Fundo dos eventos",
+    "value": "#14112b",
+    "group": "08 · Eventos e áudio"
+  },
+  "eventInk": {
+    "type": "colorpicker",
+    "label": "Texto dos eventos",
+    "value": "#faf9ff",
+    "group": "08 · Eventos e áudio"
+  },
+  "eventOpacity": {
+    "type": "slider",
+    "label": "Opacidade do fundo (%)",
+    "value": 100,
+    "group": "08 · Eventos e áudio",
+    "min": 0,
+    "max": 100,
+    "step": 1
+  },
+  "eventRadius": {
+    "type": "slider",
+    "label": "Cantos dos eventos (px)",
+    "value": 8,
+    "group": "08 · Eventos e áudio",
+    "min": 0,
+    "max": 40,
+    "step": 1
+  },
+  "eventBorder": {
+    "type": "slider",
+    "label": "Borda dos eventos (px)",
+    "value": 1,
+    "group": "08 · Eventos e áudio",
+    "min": 0,
+    "max": 8,
+    "step": 1
+  },
+  "eventSize": {
+    "type": "slider",
+    "label": "Tamanho do texto (%)",
+    "value": 100,
+    "group": "08 · Eventos e áudio",
+    "min": 65,
+    "max": 180,
+    "step": 1
+  },
+  "audio": {
+    "type": "checkbox",
+    "label": "Ativar sons dos eventos",
+    "value": false,
+    "group": "08 · Eventos e áudio"
+  },
+  "volume": {
+    "type": "slider",
+    "label": "Volume geral (%)",
+    "value": 65,
+    "group": "08 · Eventos e áudio",
+    "min": 0,
+    "max": 100,
+    "step": 1
+  },
+  "followOn": {
+    "type": "checkbox",
+    "label": "Mostrar evento",
+    "value": true,
+    "group": "09 · Seguidores"
+  },
+  "followLabel": {
+    "type": "text",
+    "label": "Título",
+    "value": "NOVO SEGUIDOR",
+    "group": "09 · Seguidores"
+  },
+  "followColor": {
+    "type": "colorpicker",
+    "label": "Cor de destaque",
+    "value": "#ff84cb",
+    "group": "09 · Seguidores"
+  },
+  "followSound": {
+    "type": "sound-input",
+    "label": "Som da biblioteca",
+    "value": "",
+    "group": "09 · Seguidores"
+  },
+  "followVolume": {
+    "type": "slider",
+    "label": "Volume do evento (%)",
+    "value": 100,
+    "group": "09 · Seguidores",
+    "min": 0,
+    "max": 100,
+    "step": 1
+  },
+  "followTest": {
+    "type": "button",
+    "label": "Simular evento",
+    "value": "Testar",
+    "group": "09 · Seguidores"
+  },
+  "subOn": {
+    "type": "checkbox",
+    "label": "Mostrar evento",
+    "value": true,
+    "group": "10 · Novos subs"
+  },
+  "subLabel": {
+    "type": "text",
+    "label": "Título",
+    "value": "NOVO SUB",
+    "group": "10 · Novos subs"
+  },
+  "subColor": {
+    "type": "colorpicker",
+    "label": "Cor de destaque",
+    "value": "#bc9aff",
+    "group": "10 · Novos subs"
+  },
+  "subSound": {
+    "type": "sound-input",
+    "label": "Som da biblioteca",
+    "value": "",
+    "group": "10 · Novos subs"
+  },
+  "subVolume": {
+    "type": "slider",
+    "label": "Volume do evento (%)",
+    "value": 100,
+    "group": "10 · Novos subs",
+    "min": 0,
+    "max": 100,
+    "step": 1
+  },
+  "subTest": {
+    "type": "button",
+    "label": "Simular evento",
+    "value": "Testar",
+    "group": "10 · Novos subs"
+  },
+  "renewOn": {
+    "type": "checkbox",
+    "label": "Mostrar evento",
+    "value": true,
+    "group": "11 · Renovações"
+  },
+  "renewLabel": {
+    "type": "text",
+    "label": "Título",
+    "value": "SUB RENOVADO",
+    "group": "11 · Renovações"
+  },
+  "renewColor": {
+    "type": "colorpicker",
+    "label": "Cor de destaque",
+    "value": "#bc9aff",
+    "group": "11 · Renovações"
+  },
+  "renewSound": {
+    "type": "sound-input",
+    "label": "Som da biblioteca",
+    "value": "",
+    "group": "11 · Renovações"
+  },
+  "renewVolume": {
+    "type": "slider",
+    "label": "Volume do evento (%)",
+    "value": 100,
+    "group": "11 · Renovações",
+    "min": 0,
+    "max": 100,
+    "step": 1
+  },
+  "renewTest": {
+    "type": "button",
+    "label": "Simular evento",
+    "value": "Testar",
+    "group": "11 · Renovações"
+  },
+  "giftOn": {
+    "type": "checkbox",
+    "label": "Mostrar evento",
+    "value": true,
+    "group": "12 · Sub presenteado"
+  },
+  "giftLabel": {
+    "type": "text",
+    "label": "Título",
+    "value": "SUB DE PRESENTE",
+    "group": "12 · Sub presenteado"
+  },
+  "giftColor": {
+    "type": "colorpicker",
+    "label": "Cor de destaque",
+    "value": "#ffd75d",
+    "group": "12 · Sub presenteado"
+  },
+  "giftSound": {
+    "type": "sound-input",
+    "label": "Som da biblioteca",
+    "value": "",
+    "group": "12 · Sub presenteado"
+  },
+  "giftVolume": {
+    "type": "slider",
+    "label": "Volume do evento (%)",
+    "value": 100,
+    "group": "12 · Sub presenteado",
+    "min": 0,
+    "max": 100,
+    "step": 1
+  },
+  "giftTest": {
+    "type": "button",
+    "label": "Simular evento",
+    "value": "Testar",
+    "group": "12 · Sub presenteado"
+  },
+  "bulkOn": {
+    "type": "checkbox",
+    "label": "Mostrar evento",
+    "value": true,
+    "group": "13 · Pacotes de subs"
+  },
+  "bulkLabel": {
+    "type": "text",
+    "label": "Título",
+    "value": "SUBS PARA A COMUNIDADE",
+    "group": "13 · Pacotes de subs"
+  },
+  "bulkColor": {
+    "type": "colorpicker",
+    "label": "Cor de destaque",
+    "value": "#ffd75d",
+    "group": "13 · Pacotes de subs"
+  },
+  "bulkMin": {
+    "type": "number",
+    "label": "Quantidade mínima",
+    "value": 0,
+    "group": "13 · Pacotes de subs",
+    "min": 0,
+    "step": 1
+  },
+  "bulkSound": {
+    "type": "sound-input",
+    "label": "Som da biblioteca",
+    "value": "",
+    "group": "13 · Pacotes de subs"
+  },
+  "bulkVolume": {
+    "type": "slider",
+    "label": "Volume do evento (%)",
+    "value": 100,
+    "group": "13 · Pacotes de subs",
+    "min": 0,
+    "max": 100,
+    "step": 1
+  },
+  "bulkTest": {
+    "type": "button",
+    "label": "Simular evento",
+    "value": "Testar",
+    "group": "13 · Pacotes de subs"
+  },
+  "bitsOn": {
+    "type": "checkbox",
+    "label": "Mostrar evento",
+    "value": true,
+    "group": "14 · Bits"
+  },
+  "bitsLabel": {
+    "type": "text",
+    "label": "Título",
+    "value": "BITS",
+    "group": "14 · Bits"
+  },
+  "bitsColor": {
+    "type": "colorpicker",
+    "label": "Cor de destaque",
+    "value": "#79ffc0",
+    "group": "14 · Bits"
+  },
+  "bitsMin": {
+    "type": "number",
+    "label": "Quantidade mínima",
+    "value": 0,
+    "group": "14 · Bits",
+    "min": 0,
+    "step": 1
+  },
+  "bitsSound": {
+    "type": "sound-input",
+    "label": "Som da biblioteca",
+    "value": "",
+    "group": "14 · Bits"
+  },
+  "bitsVolume": {
+    "type": "slider",
+    "label": "Volume do evento (%)",
+    "value": 100,
+    "group": "14 · Bits",
+    "min": 0,
+    "max": 100,
+    "step": 1
+  },
+  "bitsTest": {
+    "type": "button",
+    "label": "Simular evento",
+    "value": "Testar",
+    "group": "14 · Bits"
+  },
+  "raidOn": {
+    "type": "checkbox",
+    "label": "Mostrar evento",
+    "value": true,
+    "group": "15 · Raids"
+  },
+  "raidLabel": {
+    "type": "text",
+    "label": "Título",
+    "value": "RAID NA ÁREA",
+    "group": "15 · Raids"
+  },
+  "raidColor": {
+    "type": "colorpicker",
+    "label": "Cor de destaque",
+    "value": "#55f6ff",
+    "group": "15 · Raids"
+  },
+  "raidMin": {
+    "type": "number",
+    "label": "Quantidade mínima",
+    "value": 0,
+    "group": "15 · Raids",
+    "min": 0,
+    "step": 1
+  },
+  "raidSound": {
+    "type": "sound-input",
+    "label": "Som da biblioteca",
+    "value": "",
+    "group": "15 · Raids"
+  },
+  "raidVolume": {
+    "type": "slider",
+    "label": "Volume do evento (%)",
+    "value": 100,
+    "group": "15 · Raids",
+    "min": 0,
+    "max": 100,
+    "step": 1
+  },
+  "raidTest": {
+    "type": "button",
+    "label": "Simular evento",
+    "value": "Testar",
+    "group": "15 · Raids"
+  },
+  "tipOn": {
+    "type": "checkbox",
+    "label": "Mostrar evento",
+    "value": true,
+    "group": "16 · Doações"
+  },
+  "tipLabel": {
+    "type": "text",
+    "label": "Título",
+    "value": "DOAÇÃO",
+    "group": "16 · Doações"
+  },
+  "tipColor": {
+    "type": "colorpicker",
+    "label": "Cor de destaque",
+    "value": "#ffad72",
+    "group": "16 · Doações"
+  },
+  "tipMin": {
+    "type": "number",
+    "label": "Quantidade mínima",
+    "value": 0,
+    "group": "16 · Doações",
+    "min": 0,
+    "step": 0.01
+  },
+  "tipSound": {
+    "type": "sound-input",
+    "label": "Som da biblioteca",
+    "value": "",
+    "group": "16 · Doações"
+  },
+  "tipVolume": {
+    "type": "slider",
+    "label": "Volume do evento (%)",
+    "value": 100,
+    "group": "16 · Doações",
+    "min": 0,
+    "max": 100,
+    "step": 1
+  },
+  "tipTest": {
+    "type": "button",
+    "label": "Simular evento",
+    "value": "Testar",
+    "group": "16 · Doações"
+  }
 }
-
-
