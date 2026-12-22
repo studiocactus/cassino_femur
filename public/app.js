@@ -48,6 +48,23 @@ function render(s){
  $('queue').textContent=s.pending?s.pending+' na fila':''
  if(live&&s.pix) $('status').textContent+='   /   LivePix '+s.pix
  if(!local&&live&&!obs)renderAdmin(s)
+ if(local&&live&&!obs&&s.activity){
+ let log=$('activity')
+ if(!log){
+ log=document.createElement('article');log.id='activity'
+ $('stage').after(log)
+ }
+ if(log.dataset.time!==String(s.activity[0]?.time)){
+ log.dataset.time=String(s.activity[0]?.time)
+ const title=document.createElement('h2')
+ title.textContent='Monitor do cassino'
+ log.replaceChildren(title,...s.activity.slice(0,6).map(x=>{
+ const el=document.createElement('p')
+ el.textContent=new Date(x.time).toLocaleTimeString('pt-BR')+' · '+x.name+' · '+x.text
+ return el
+ }))
+ }
+ }
  active=s.event
  if(active)offset=performance.now()-active.age
  const key=JSON.stringify([s.month,s.players,s.history])

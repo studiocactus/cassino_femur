@@ -6,7 +6,7 @@ if errorlevel 1 (
  pause
  exit /b 1
 )
-powershell.exe -NoProfile -Command "function Test-Painel { try { return $null -ne (Invoke-RestMethod 'http://127.0.0.1:4174/live' -TimeoutSec 2).connected } catch { return $false } }; if (!(Test-Painel)) { Start-Process node -ArgumentList ([string][char]34+(Join-Path $PWD 'server.cjs')+[char]34) -WindowStyle Hidden; Start-Sleep -Seconds 2 }; if (!(Test-Painel)) { exit 1 }"
+powershell.exe -NoProfile -Command "function Test-Painel { try { return $null -ne (Invoke-RestMethod 'http://127.0.0.1:4174/live' -TimeoutSec 2).connected } catch { return $false } }; if (!(Test-Painel)) { Start-Process node -ArgumentList ([string][char]34+(Join-Path $PWD 'monitor.cjs')+[char]34) -WindowStyle Hidden; Start-Sleep -Seconds 2 }; if (!(Test-Painel)) { exit 1 }"
 if errorlevel 1 (
  echo Falha ao iniciar. Confira a porta 4174 e a pasta Dados.
  pause

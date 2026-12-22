@@ -33,18 +33,20 @@ function listener(win,command=()=>{},report=()=>{}){
  pending.set(sender,{time:now,sub})
  return
  }
- const hit=body.match(/^@?(\w+) puxou a alavanca e saiu >\|\s*(\S+)\s*\|\s*(\S+)\s*\|\s*(\S+)\s*\|<\s*(.*)$/iu)
- if(!hit){if(/alavanca|jackpot/i.test(body))report('StreamElements',body.slice(0,220));return}
+ const clean=body.normalize('NFC').replace(/[\u200B-\u200F\uFEFF]/g,'').replace(/\s+/g,' ')
+ const hit=clean.match(/^@?(\w+) puxou a alavanca e saiu\s*>?\s*\|\s*(\S+)\s*\|\s*(\S+)\s*\|\s*(\S+)\s*\|\s*<?\s*(.*)$/iu)
+ if((!hit||typeof window==='undefined')&&/alavanca|jackpot/i.test(body))report('StreamElements',body.slice(0,320))
+ if(!hit)return
  const name=hit[1].toLowerCase(),entry=pending.get(name)
  if(!entry){report(name,'Resultado sem comando recente');return}
  pending.delete(name)
  report(name,[hit[2],hit[3],hit[4]].join(" · "))
  const result=hit[5].match(/PARABÉNS\s+@(\w+)\s*!\s*Você conseguiu os 3\s+(\S+)\s+e ganhou o jackpot!/iu)
  if(result&&result[1].toLowerCase()===name&&[hit[3],hit[4],result[2]].every(x=>x===hit[2]))
- win({name,sub:entry.sub,mode:'Trinca'},now)
+ win({name,sub:entry.sub,mode:'Trinca',receipt:'cass:'+tags.id},now)
  }
 }
-function connect(win,command,report){
+function connect(win,command,report=()=>{},ready,record){
  const status={connected:false}
  const receive=listener(win,command,report)
  let retry=2000
@@ -63,16 +65,17 @@ function connect(win,command,report){
  for(const line of data.split('\r\n')){
  if(line.startsWith('PING '))ws.send('PONG '+line.slice(5))
  else if(/^:tmi.twitch.tv 001 /.test(line))ws.send('JOIN #femo0')
- else if(/ :tmi\.twitch\.tv ROOMSTATE #femo0$/.test(line)){status.connected=true;retry=2000}
+ else if(/ :tmi\.twitch\.tv ROOMSTATE #femo0$/.test(line)){if(!status.connected){ready?.(receive);status.connected=true;retry=2000;report("Twitch","Conectado")}}
  else if(line.startsWith(':tmi.twitch.tv RECONNECT'))ws.close()
- else receive(line)
+ else if(line){record?.(line);receive(line)}
  }
  }
  ws.onerror=()=>ws.close()
- ws.onclose=()=>{clearInterval(timer);status.connected=false;setTimeout(open,retry);retry=Math.min(60000,retry*2)}
+ ws.onclose=()=>{clearInterval(timer);status.connected=false;report("Twitch","Desconectado");setTimeout(open,retry);retry=Math.min(60000,retry*2)}
  }
  open()
  return status
 }
 if(typeof module!=='undefined')module.exports={connect,listener}
+
 

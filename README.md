@@ -48,3 +48,9 @@ Somente femo0 com identificação de dono do canal pode escrever no chat:
 - `!transferir @thenees @didiiii 7` transfere sete pontos do saldo atual. Cada nova mensagem numérica vale como uma operação independente. Não envie as duas formas para o mesmo repasse.
 
 Os dois participantes devem constar no ranking. Use os nomes completos sem espaços nem acentos para apelidos importados da imagem. Confira os nomes antes de enviar. A página independente mostra o retorno em Chat ao vivo e grava os dois saldos em Movimentações. Não envia resposta pública. O monitoramento exige a aba principal aberta, conectada e ativa. A captura de vídeo deve exibir a tela de alerta para que o público veja a animação.
+
+## Contagem contínua no PC da live
+
+Execute Abrir.cmd e use http://127.0.0.1:4174/ como painel principal. A versão HTML avulsa mantém um placar independente. Feche-a para evitar sorteios paralelos. Use InicioAutomatico.cmd uma vez para iniciar monitor.cjs ao entrar no Windows. Repita para desativar. Encerrar.cmd encerra o monitor. Mantenha a pasta no mesmo lugar.
+
+O processo monitor.cjs reinicia o servidor após uma falha. O servidor mantém sua própria conexão com a Twitch, sem depender de uma aba ou do OBS. Os arquivos Dados/cassino-AAAA-MM-DD.jsonl registram a conexão e as mensagens do cassino em data UTC. Não publique esses arquivos. O monitor local exige computador ligado, sessão iniciada, internet e entrega dos eventos pela Twitch. Não recupera automaticamente mensagens anteriores à conexão.

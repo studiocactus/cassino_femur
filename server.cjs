@@ -7,7 +7,14 @@ function loadGame(name,live){
  return game
 }
 let game,live,chat,icons,pix
-http.createServer(async(req,res)=>{
+const activity=[]
+function report(name,text){
+ const item={time:Date.now(),name,text}
+ activity.unshift(item);activity.length=Math.min(20,activity.length)
+ fs.appendFileSync('Dados/cassino-'+new Date().toISOString().slice(0,10)+'.jsonl',JSON.stringify(item)+'\n')
+}
+if(process.send)process.on('disconnect',()=>process.exit(0))
+const server=http.createServer(async(req,res)=>{
  res.setHeader('Cache-Control','no-store')
  try{
  const url=req.url.split('?')[0],now=Date.now()
@@ -21,7 +28,7 @@ http.createServer(async(req,res)=>{
  let body='';for await(const chunk of req){body+=chunk;if(body.length>1024)throw Error()}
  game.state(Date.now());return res.end(JSON.stringify(game.play(JSON.parse(body),Date.now())))
  }
- if(url==='/live')return res.end(JSON.stringify({...live.state(now),connected:chat.connected,pix:pix.state}))
+ if(url==='/live')return res.end(JSON.stringify({...live.state(now),connected:chat.connected,pix:pix.state,activity}))
  if(url!=='/state')throw Error()
  res.end(JSON.stringify(game.state(now)))
  }catch{res.writeHead(400);res.end('{}')}
@@ -34,7 +41,17 @@ http.createServer(async(req,res)=>{
  live.state(now)
  live.play({...event,flash:Date.parse(process.env.RELAMPAGO_ATE)>now},now)
  }
- chat=require('./twitch.cjs').connect(award,live.command)
+ const recover=receive=>{
+ const path='Dados/transicao.jsonl'
+ if(!fs.existsSync(path))return
+ for(const raw of fs.readFileSync(path,'utf8').split('\n')){
+ if(!raw.trim())continue
+ const item=JSON.parse(raw)
+ if(Date.now()-item.time<300000)receive(item.line,item.time)
+ }
+ fs.renameSync(path,'Dados/transicao-'+Date.now()+'.jsonl')
+ }
+ chat=require('./twitch.cjs').connect(award,live.command,report,recover)
  pix=require('./livepix.cjs').connect(award)
  setInterval(()=>{live.state(Date.now());game.state(Date.now())},250)
 })
@@ -44,3 +61,5 @@ http.createServer(async(req,res)=>{
 
 
 
+
+server.on('error',e=>{if(e.code==='EADDRINUSE')process.exit(98);throw e})

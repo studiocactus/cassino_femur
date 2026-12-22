@@ -4,6 +4,24 @@ const month=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'America/Sao_Pau
 const seed=['Dino','Gatãão','João','Didiiii','João de Barco','Riokão','Vic','Blackzera'].map((name,i)=>({name,score:[171,158,151,129,109,89,77,48][i],icon:i%5}))
 
 const initial=read();let db=initial?JSON.parse(initial):{month:month(),players:live?[]:seed,queue:[],history:[],cool:{}}
+if(live&&Array.isArray(db.opening)){
+ for(const [before,login] of [['Ferrrrzoka','ferrzoka'],['Riokão','RRioki']]){
+ const original=db.opening.find(p=>p.name===before)
+ const player=db.players.find(p=>p.name===before)
+ if(!original||!player)continue
+ const duplicate=db.players.find(p=>p.name.toLowerCase()===login.toLowerCase())
+ if(duplicate){
+ player.score+=duplicate.score
+ db.players.splice(db.players.indexOf(duplicate),1)
+ }
+ original.name=player.name=login
+ for(const e of [...db.history,...db.queue,...(db.log||[])]){
+ if(e.name===before)e.name=login
+ if(e.target===before)e.target=login
+ }
+ db.players.sort((a,b)=>b.score-a.score)
+ }
+}
 function findPlayer(name){
  const exact=db.players.find(p=>p.name.toLowerCase()===name.toLowerCase())
  if(exact||!db.opening||!/^\w+$/.test(name))return exact
@@ -121,7 +139,7 @@ function play({name,sub,mode,amount,receipt,flash=false},now){
  if(live&&mode==='LivePix')name='Pix · '+name
  const key='@'+name.toLowerCase(),paid=mode==='LivePix'||mode==='Subs'
  if(!(live&&mode==='Subs')&&!['LivePix','!cass','Trinca'].includes(mode)||paid&&![4,6,8,10,12,20].includes(amount))throw Error()
-  if(live&&paid){
+  if(live&&(paid||mode==='Trinca'&&receipt)){
  if(!receipt||db.receipts?.includes(receipt))return
  ;(db.receipts??=[]).push(receipt)
  }

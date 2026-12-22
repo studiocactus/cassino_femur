@@ -100,7 +100,7 @@ const events=[]
 const reader=require('./twitch.cjs').listener(webGame.play,webGame.command,(...e)=>events.push(e))
 reader('@id=try;subscriber=0 :thenees!u@host PRIVMSG #femo0 :!cass',t)
 reader('@id=reply;subscriber=0 :streamelements!u@host PRIVMSG #femo0 :'+jackpot,t)
-assert.equal(events.length,2)
+assert.equal(events.length,3);assert.equal(events[1][0],"StreamElements")
 assert.equal(webGame.state(t+4000).players[1].score,10)
 {
  let saved
@@ -131,4 +131,19 @@ assert.equal(webGame.state(t+4000).players[1].score,10)
  const again=session()
  again.command('femo0','!transferir @thenees @didiiii 5',now+6000,{owner:true,id:'8'})
  assert.deepEqual(again.snapshot().players.map(x=>x.score),[256,33])
+}
+
+{
+ const players=[{name:'Ferrrrzoka',score:76,icon:1},{name:'Riokão',score:47,icon:3},{name:'Thenees',score:38,icon:4}]
+ const month=new Date().toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'}).slice(0,7)
+ let raw=JSON.stringify({players,opening:players,month,history:[],queue:[],cool:{}})
+ const load=()=>create(()=>raw,s=>raw=s,(a,b)=>b?7:0,true)
+ let g=load(),now=Date.now()
+ for(const name of ['rrioki','ferrzoka','thenees']){
+ const event={name,mode:'Trinca',sub:true,receipt:'cass:'+name}
+ g.play(event,now);g.state(now+10000);g=load();g.play(event,now+12000)
+ assert.equal(g.snapshot().queue.length,0)
+ now+=30000
+ }
+ assert.deepEqual(g.snapshot().players.map(p=>[p.name,p.score]),[['ferrzoka',83],['RRioki',54],['Thenees',45]])
 }
