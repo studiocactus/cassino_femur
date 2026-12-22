@@ -270,31 +270,45 @@ function watchPanel(){
  $('tag').textContent='ADMINISTRADOR   /   FEMO0'
  document.querySelector('section .heading h1').textContent='Monitor da live'
  if(!obs)document.querySelectorAll('main a').forEach(a=>a.hidden=true)
+ let lastSeen=null
+ function display(saved,now,offline=false){
+ const base=account.opening
+ const data=saved?{...saved}:{...base,history:[],pending:0,connected:false}
+ if(!saved&&!base){
+ active=null
+ $('status').textContent='Aguardando o painel do Fêmur'
+ info.textContent='Nenhum fechamento disponível.'
+ return
+ }
+ const icons=[0,1,2,3,4].map(n=>'art/'+n+'.png')
+ data.icons=icons
+ if(saved&&saved.event)data.event={...saved.event,age:now-saved.event.start}
+ if(offline)data.event=null
+ render(data)
+ const points=data.players.reduce((n,p)=>n+p.score,0)
+ const summary=data.players.length+' participantes · '+points.toLocaleString('pt-BR')+' pontos'
+ if(!saved){
+ const date=base.closingDate?.split('-').reverse().join('/')||base.month
+ $('status').textContent='Fechamento de '+date
+ $('queue').textContent=''
+ $('history').textContent='O fechamento contém os saldos finais.'
+ info.textContent=summary+' · Somente leitura. O placar ao vivo aparece quando o painel do Fêmur se conecta.'
+ }else{
+ info.textContent='Somente leitura · '+summary+' · atualizado em '+new Date(data.at).toLocaleString('pt-BR')
+ if(offline||now-data.at>45000)$('status').textContent='Último placar recebido · sem atualização'
+ }
+ if(offline&& !saved)info.textContent+=' Conexão ao vivo indisponível.'
+ }
+ display(null,Date.now())
  async function refresh(){
  try{
  const r=await fetch('/api/auth?action=mirror',{cache:'no-store',signal:AbortSignal.timeout(8000)})
  if(r.status===401)return location.replace('/?erro=sessao')
  if(!r.ok)throw Error()
  const {data,now}=await r.json()
- if(!data){
- active=null
- $('status').textContent='Aguardando o painel do Fêmur'
- info.textContent='Modo de acompanhamento. O placar aparece quando femo0 conecta o painel online. Nenhum sorteio é feito neste dispositivo.'
- $('queue').textContent=''
- for(const id of ['podium','list','history','month'])$(id).replaceChildren()
- previous=''
- if(obs)$('board').hidden=true
- if(full||strip)$('broadcast').hidden=true
- return
- }
- $('board').hidden=false
- data.icons=[0,1,2,3,4].map(n=>'art/'+n+'.png')
- if(data.event)data.event.age=now-data.event.start
- render(data)
- const points=data.players.reduce((n,p)=>n+p.score,0)
- info.textContent='Somente leitura · '+data.players.length+' participantes · '+fmtPoints(points)+' pontos · atualizado às '+new Date(data.at).toLocaleTimeString('pt-BR')
- if(now-data.at>45000)$('status').textContent='Sem atualização recente'
- }catch{$('status').textContent='Sem conexão com o painel'}
+ if(data)lastSeen=data
+ display(lastSeen,now,!data&&!!lastSeen)
+ }catch{display(lastSeen,Date.now(),true)}
  finally{setTimeout(refresh,document.hidden?15000:4000)}
  }
  refresh()
