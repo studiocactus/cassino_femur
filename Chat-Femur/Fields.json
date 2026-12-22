@@ -803,6 +803,22 @@
     "value": "#ffad72",
     "group": "16 · Doações"
   },
+  "tipCurrency": {
+    "type": "dropdown",
+    "label": "Moeda de exibição (sem conversão)",
+    "value": "BRL",
+    "group": "16 · Doações",
+    "options": {
+      "BRL": "Real brasileiro (R$)",
+      "auto": "Automática · StreamElements",
+      "USD": "Dólar americano (US$)",
+      "EUR": "Euro (€)",
+      "GBP": "Libra esterlina (£)",
+      "CAD": "Dólar canadense (CA$)",
+      "ARS": "Peso argentino (ARS)",
+      "JPY": "Iene japonês (JPY)"
+    }
+  },
   "tipMin": {
     "type": "number",
     "label": "Quantidade mínima",

@@ -89,6 +89,9 @@ events.forEach(([k,l,t,c],i)=>{
  field(k+'On','Mostrar evento',true)
  field(k+'Label','Título',t,'text')
  color(k+'Color','Cor de destaque',c)
+ if(k==='tip')select('tipCurrency','Moeda de exibição (sem conversão)','BRL',{
+  BRL:'Real brasileiro (R$)',auto:'Automática · StreamElements',USD:'Dólar americano (US$)',EUR:'Euro (€)',GBP:'Libra esterlina (£)',CAD:'Dólar canadense (CA$)',ARS:'Peso argentino (ARS)',JPY:'Iene japonês (JPY)'
+ })
  if(i>=4)field(k+'Min','Quantidade mínima',0,'number',{min:0,step:k==='tip'?0.01:1})
  field(k+'Sound','Som da biblioteca','','sound-input')
  slide(k+'Volume','Volume do evento (%)',100,0,100)

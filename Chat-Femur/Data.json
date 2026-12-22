@@ -98,6 +98,7 @@
   "tipOn": true,
   "tipLabel": "DOAÇÃO",
   "tipColor": "#ffad72",
+  "tipCurrency": "BRL",
   "tipMin": 0,
   "tipSound": "",
   "tipVolume": 100
