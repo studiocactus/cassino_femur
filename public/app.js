@@ -47,7 +47,7 @@ function render(s){
  $('status').textContent=live?(s.connected?'●  Chat conectado · femo0':'○  Reconectando ao chat…'):local?'●  Simulação local':'●  Demo neste navegador'
  $('queue').textContent=s.pending?s.pending+' na fila':''
  if(live&&s.pix) $('status').textContent+='   /   LivePix '+s.pix
- if(!local&&live&&!obs)renderAdmin(s)
+ if(!local&&live&&!obs&&account?.role!=='admin')renderAdmin(s)
  if(local&&live&&!obs&&s.activity){
  let log=$('activity')
  if(!log){

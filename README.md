@@ -65,3 +65,7 @@ Execute Abrir.cmd e use http://127.0.0.1:4174/ como painel principal. A versão 
 
 O processo monitor.cjs reinicia o servidor após uma falha. O servidor mantém sua própria conexão com a Twitch, sem depender de uma aba ou do OBS. Os arquivos Dados/cassino-AAAA-MM-DD.jsonl registram a conexão e as mensagens do cassino em data UTC. Não publique esses arquivos. O monitor local exige computador ligado, sessão iniciada, internet e entrega dos eventos pela Twitch. Não recupera automaticamente mensagens anteriores à conexão.
 
+
+## Acompanhamento da administração
+
+Use Acesso do administrador com a Twitch Thenees. O acesso usa apenas identificação, sem permissão de leitura do chat dessa conta. O administrador acompanha femo0 sem editar o saldo nem abrir uma segunda conexão de sorteio. O painel principal de femo0 compartilha uma cópia temporária do ranking, conexão e até 30 rodadas, protegida no cache regional da Vercel. Expira depois de 90 segundos sem atualização e pode ser descartada antes. A base continua no navegador do canal. A versão independente e o monitor de 127.0.0.1 não enviam dados a esse painel.

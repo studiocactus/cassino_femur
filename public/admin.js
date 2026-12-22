@@ -100,6 +100,7 @@ function setupAdmin(){
  if(list.childElementCount>6)list.lastChild.remove()
  }
  const lead=()=>{
+ if(hosted)startSharing()
  const base=window.initialRanking
  const existing=openGame().snapshot()
  if(base&&base.month===existing.month&&!existing.players.length&&!existing.queue.length&&!existing.history.length&&!existing.log?.length){
@@ -192,6 +193,7 @@ function launchPanel(){
  if(r.ok){localStorage.setItem('femur.logout',Date.now());location.replace('/')}
  }
  }
+ if(account?.role==='admin')return watchPanel()
  setupAdmin()
  poll()
 }
@@ -202,8 +204,8 @@ async function enter(){
  try{
  account=await checkAccount()
  if(!account||error){
- gate('Entrar no cassino',({canal:'Somente a conta femo0 pode administrar este canal.',autorizacao:'A autorização não foi concluída. Tente de novo.',sessao:'Sua sessão terminou. Entre novamente.'})[error]||'Use a conta da Twitch do canal femo0 para acompanhar o chat e gerenciar os pontos.')
- $('login').hidden=false
+ gate('Acesse o painel',({canal:'Use femo0 para o canal ou Thenees no acesso do administrador.',autorizacao:'A autorização não foi concluída. Tente de novo.',sessao:'Sua sessão terminou. Entre novamente.'})[error]||'Entre como femo0 para conectar o chat ou como Thenees para acompanhar a live.')
+ $('login').hidden=false; $('adminLogin').hidden=false
  return
  }
  window.addEventListener('storage',e=>{if(e.key==='femur.logout')location.replace('/')})
@@ -211,10 +213,11 @@ async function enter(){
  try{
  const updated=await checkAccount()
  if(!updated)return location.replace('/?erro=sessao')
+ if(updated.role!==account.role)return location.reload()
  account=updated;showAccount()
  }catch{$('onAir').textContent='Sem atualização'}
  },60000)
- if(obs||localStorage.getItem(storageKey))return launchPanel()
+ if(account.role==='admin'||obs||localStorage.getItem(storageKey))return launchPanel()
  gate('Prepare a temporada','Olá, '+account.name+'! Importe o JSON do mês ou comece com o placar zerado. Os dados ficam neste navegador.')
  $('first').hidden=false
  $('firstFile').onchange=async e=>{
@@ -232,3 +235,60 @@ async function enter(){
  }catch{gate('Conexão indisponível','Não foi possível verificar a sessão. Recarregue a página para tentar novamente.')}
 }
 window.addEventListener('DOMContentLoaded',enter)
+function startSharing(){
+ const note=document.createElement('p')
+ $('admin').append(note)
+ let previousKey='',last=0
+ async function share(){
+ try{
+ if(!owner||!latest)return
+ const e=latest.queue[0]
+ const data={month:latest.month,players:latest.players,history:latest.history,pending:Math.max(0,latest.queue.length-1),connected:!!channel?.connected,event:e&&{...e,value:e.total==null?null:e.value}}
+ const key=JSON.stringify(data)
+ if(key===previousKey&&Date.now()-last<30000)return
+ const r=await fetch('/api/auth?action=mirror',{method:'POST',headers:{'Content-Type':'application/json'},body:key,signal:AbortSignal.timeout(8000)})
+ if(r.status===401)return location.replace('/?erro=sessao')
+ if(!r.ok)throw Error()
+ previousKey=key;last=Date.now()
+ note.textContent='Placar compartilhado com Thenees · '+new Date().toLocaleTimeString('pt-BR')
+ }catch{note.textContent='Compartilhamento temporariamente indisponível. O placar local continua ativo.'}
+ finally{setTimeout(share,1200)}
+ }
+ share()
+}
+function watchPanel(){
+ const info=$('admin')
+ info.hidden=false
+ info.id='watch'
+ $('tag').textContent='ADMINISTRADOR   /   FEMO0'
+ document.querySelector('section .heading h1').textContent='Monitor da live'
+ if(!obs)document.querySelectorAll('main a').forEach(a=>a.hidden=true)
+ async function refresh(){
+ try{
+ const r=await fetch('/api/auth?action=mirror',{cache:'no-store',signal:AbortSignal.timeout(8000)})
+ if(r.status===401)return location.replace('/?erro=sessao')
+ if(!r.ok)throw Error()
+ const {data,now}=await r.json()
+ if(!data){
+ active=null
+ $('status').textContent='Aguardando o painel do Fêmur'
+ info.textContent='Modo de acompanhamento. O placar aparece quando femo0 conecta o painel online. Nenhum sorteio é feito neste dispositivo.'
+ $('queue').textContent=''
+ for(const id of ['podium','list','history','month'])$(id).replaceChildren()
+ previous=''
+ if(obs)$('board').hidden=true
+ if(full||strip)$('broadcast').hidden=true
+ return
+ }
+ $('board').hidden=false
+ data.icons=[0,1,2,3,4].map(n=>'art/'+n+'.png')
+ if(data.event)data.event.age=now-data.event.start
+ render(data)
+ const points=data.players.reduce((n,p)=>n+p.score,0)
+ info.textContent='Somente leitura · '+data.players.length+' participantes · '+points+' pontos · atualizado às '+new Date(data.at).toLocaleTimeString('pt-BR')
+ if(now-data.at>45000)$('status').textContent='Sem atualização recente'
+ }catch{$('status').textContent='Sem conexão com o painel'}
+ finally{setTimeout(refresh,document.hidden?15000:4000)}
+ }
+ refresh()
+}

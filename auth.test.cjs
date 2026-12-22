@@ -54,3 +54,31 @@ test('Trinca e presentes via EventSub',()=>{
  assert.equal(received[0].sub,true)
  assert.equal(received[1].amount,6)
 })
+test('Acesso Thenees não pode iniciar eventos do canal',async t=>{
+ t.mock.method(global,'fetch',async url=>Response.json(url.endsWith('/token')?{access_token:'admin-access',refresh_token:'admin-refresh'}:{client_id:'test',login:'thenees',user_id:'88',scopes:['openid'],expires_in:3600}))
+ const response=res()
+ await auth({method:'GET',query:{action:'login',role:'admin'}},response)
+ const params=new URL(response.headers.Location).searchParams
+ assert.equal(params.get('scope'),'openid')
+ const state=params.get('state')
+ await callback({headers:{cookie:'__Host-oauth='+state},query:{state,code:'fake'}},response)
+ assert.equal(response.headers.Location,'/')
+ const cookie=response.headers['Set-Cookie'][0].split(';')[0]
+ await auth({method:'POST',headers:{cookie,origin:'https://cassinofemur.vercel.app'},query:{action:'events'}},response)
+ assert.equal(response.code,403)
+})
+test('Acompanhamento sem acesso a tokens ou alterações do ranking',async()=>{
+ const {mirror}=require('./lib/mirror.cjs')
+ let item
+ const cache={set:async(k,v)=>{item=v},get:async()=>item}
+ const call=async(method,role)=>{
+ const response=res()
+ await mirror({method,body:{month:'2026-12',players:[{name:'Guay',score:4}],history:[],token:'privado'}},response,{role},JSON.stringify,JSON.parse,cache)
+ return response
+ }
+ assert.equal((await call('POST','admin')).code,403)
+ assert.equal((await call('POST','channel')).body.ok,true)
+ const result=(await call('GET','admin')).body.data
+ assert.equal(result.players[0].score,4)
+ assert(!('token' in result))
+})

@@ -18,7 +18,7 @@ const server=http.createServer(async(req,res)=>{
  res.setHeader('Cache-Control','no-store')
  try{
  const url=req.url.split('?')[0],now=Date.now()
- if(['/', '/app.js','/Onest.ttf','/admin.js','/twitch.js','/broadcast.js','/dice.js','/style.css','/game.js','/capa.png',...icons.map(i=>'/'+i)].includes(url)){
+ if(['/', '/app.js','/Onest.ttf','/admin.js','/twitch.js','/broadcast.js','/dice.js','/style.css','/game.js','/capa.png','/entrada.png',...icons.map(i=>'/'+i)].includes(url)){
  const path=url==='/'?'index.html':url.slice(1)
  res.setHeader('Content-Type',path.endsWith('ttf')?'font/ttf':path.endsWith('png')?'image/png':'text/'+(path.endsWith('js')?'javascript':path.split('.').pop())+'; charset=utf-8')
  return res.end(fs.readFileSync('public/'+path))
