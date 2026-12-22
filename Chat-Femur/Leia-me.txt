@@ -17,3 +17,5 @@ Um emote ocupa 112 px. Dois ou três ocupam 56 px cada. Quatro ou mais ocupam 28
 Ajuste o espaçamento vertical de 0 a 32 px (padrão 8). Emotes e alertas lançam ícones pela direita. Em Fields é possível desligar o efeito, alterar a duração (3 s) e limitar a quantidade simultânea (9). O efeito respeita a preferência do sistema de reduzir movimento.
 
 
+
+Em Fields, escolha Fonte do chat · Google Fonts. O padrão é Onest. A fonte vale para nomes, mensagens e alertas. Emojis preservam sua fonte própria. Se a fonte não carregar, o chat usa uma fonte do sistema.

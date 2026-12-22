@@ -1,4 +1,5 @@
 {
+ "chatFont":{"type":"googleFont","label":"Fonte do chat · Google Fonts","value":"Onest"},
  "fontSize":{"type":"number","label":"Tamanho da letra em pixels","value":15,"min":10,"max":48,"step":1},
  "spacing":{"type":"slider","label":"Espaçamento vertical (px)","value":8,"min":0,"max":32,"step":1},
  "showEvents":{"type":"checkbox","label":"Destacar eventos","value":true},

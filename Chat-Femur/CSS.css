@@ -1,6 +1,6 @@
 html,body{background:transparent;margin:0;height:100%;overflow:hidden}
 #fchat,#fchat *{box-sizing:border-box}
-#fchat{--size:15px;position:absolute;inset:0;display:flex;flex-direction:column;font:550 var(--size)/1.35 "Segoe UI",Arial,sans-serif;color:#faf9ff;isolation:isolate}
+#fchat{--size:15px;position:absolute;inset:0;display:flex;flex-direction:column;font:550 var(--size)/1.35 var(--chat-font,"Onest"),"Segoe UI",Arial,sans-serif;color:#faf9ff;isolation:isolate}
 #feed{display:flex;flex-direction:column;justify-content:flex-end;gap:var(--spacing,8px);flex:1;min-height:0;overflow:hidden}
 #feed>div{flex:none;position:relative;animation:arrive .28s ease-out both;overflow-wrap:anywhere}
 #feed .line{padding:.26em .55em .3em .66em;background:linear-gradient(95deg,#0a0b20ee,#100e28bc 80%,#110d2666);border-radius:.18em .48em .48em .18em;border-left:.18em solid var(--tone);text-shadow:0 1px 2px #000}
@@ -15,9 +15,9 @@ html,body{background:transparent;margin:0;height:100%;overflow:hidden}
 #feed .event:after{content:"";position:absolute;right:-.32em;top:0;bottom:0;width:2.3em;transform:skew(-25deg);background:repeating-linear-gradient(90deg,var(--tone) 0 .34em,transparent .34em .6em);opacity:.18}
 #feed svg{width:1.82em;flex:none;fill:var(--tone);filter:drop-shadow(0 0 5px var(--tone))}
 #feed .event div{min-width:0;flex:1;z-index:1}
-#feed .event small{display:block;font:bold .7em Arial;letter-spacing:.13em;color:var(--tone)}
+#feed .event small{display:block;font-size:.7em;font-weight:700;letter-spacing:.13em;color:var(--tone)}
 #feed .event b{font-weight:800;font-size:1.05em}
-#feed .event strong{font:bold italic 1.17em Arial;white-space:nowrap;color:var(--tone);padding-right:.25em;z-index:1}
+#feed .event strong{font-size:1.17em;font-weight:700;font-style:italic;white-space:nowrap;color:var(--tone);padding-right:.25em;z-index:1}
 @keyframes arrive{from{opacity:0;transform:translateY(.8em)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){#feed>div{animation:none}}
 

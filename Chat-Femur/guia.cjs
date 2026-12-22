@@ -8,7 +8,7 @@ body{background:#0c0b19;color:#eeeefa;font:17px/1.55 system-ui;max-width:660px;m
 <p>1. Abra <a href="https://streamelements.com/dashboard/overlays" target="_blank" rel="noopener">Meus overlays</a> na sua conta. Edite uma cópia da cena e adicione um <strong>Custom Widget</strong>. Clique em <strong>Open Editor</strong>.</p>
 <p>2. Clique em um botão abaixo e cole o conteúdo na aba de mesmo nome, substituindo o exemplo. Repita nas quatro abas. Deixe <strong>Data</strong> como está.</p>
 <div></div><p role="status"></p><textarea hidden readonly></textarea>
-<p>3. Salve e ajuste o chat à moldura. Comece com 416 × 440 px. No painel do widget, escolha o espaçamento vertical e ative ou desative os efeitos de emojis e eventos separadamente. Use <strong>Simular conversa</strong> para conferir.</p>
+<p>3. Salve e ajuste o chat à moldura. Comece com 416 × 440 px. No painel do widget, escolha a fonte em <strong>Fonte do chat · Google Fonts</strong> (padrão Onest), ajuste o espaçamento vertical e ative ou desative os efeitos de emojis e eventos separadamente. Use <strong>Simular conversa</strong> para conferir.</p>
 <p>4. Oculte o chat antigo e salve a cena. Se preferir copiar manualmente, os quatro arquivos também estão no ZIP.</p>
 <script>
 const files=${JSON.stringify(files).replaceAll('<','\\u003c')}

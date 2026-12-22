@@ -170,8 +170,33 @@ function sample(){
  chat({displayName:'JoaoDeBarco',text:'Hoje sai um vinte!'})
  receive({listener:'raid-latest',event:{name:'Blackzera',amount:42}})
 }
+let currentFont='',fontLink
+function applyFont(value){
+ const family=String(value||'Onest').trim().replace(/\+/g,' ')
+ if(!/^[a-zA-Z0-9 ._-]{1,100}$/.test(family)||currentFont===family)return
+ currentFont=family
+ root.style.setProperty('--chat-font','"'+family+'"')
+ fontLink?.remove()
+ const link=document.createElement('link')
+ fontLink=link
+ link.rel='stylesheet'
+ const url='https://fonts.googleapis.com/css2?family='+encodeURIComponent(family).replace(/%20/g,'+')
+ link.onload=async()=>{
+ if(link!==fontLink)return
+ try{await Promise.all([400,700].map(weight=>document.fonts.load(weight+' 16px "'+family+'"')))}catch{}
+ requestAnimationFrame(trim)
+ }
+ link.onerror=()=>{
+ if(link!==fontLink)return
+ link.onerror=null
+ link.href=url+'&display=swap'
+ }
+ link.href=url+(family==='Onest'?':wght@400..900':':wght@400;700')+'&display=swap'
+ document.head.append(link)
+}
 window.addEventListener('onWidgetLoad',({detail})=>{
  options=detail.fieldData||{}
+ applyFont(options.chatFont)
  root.style.setProperty('--size',(+options.fontSize||15)+'px')
  root.style.setProperty('--spacing',Math.min(32,Math.max(0,Number(options.spacing??8)))+'px')
  trim()
