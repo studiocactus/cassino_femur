@@ -1,25 +1,40 @@
+const knownLogins=new Map([['vau','wallbavaria'],['joão de barco','joaodebarco'],['ferrrrzoka','ferrzoka'],['riokão','RRioki']])
 function playerLogin(name){
- return /^vau$/i.test(name)?'wallbavaria':name
+ return knownLogins.get(name.toLowerCase())||name
 }
-function mergePlayers(db){
+function mergePlayers(db,aliases=knownLogins){
+ const rename=name=>aliases.get(name.toLowerCase())||name
  for(const list of [db.players,db.opening]){
  if(!Array.isArray(list))continue
- const old=list.find(p=>/^vau$/i.test(p.name))
- if(!old)continue
- const current=list.find(p=>/^wallbavaria$/i.test(p.name))
- if(current){
- current.score+=old.score
- list.splice(list.indexOf(old),1)
- }else old.name='wallbavaria'
+ const seen=new Map()
+ for(const p of [...list]){
+ p.name=rename(p.name)
+ p.score=Math.ceil(p.score)
+ const key=p.name.toLowerCase(),existing=seen.get(key)
+ if(existing){
+ if(p.badges||!existing.badges)existing.icon=p.icon
+ if(p.badges)existing.badges=p.badges
+ existing.score+=p.score
+ list.splice(list.indexOf(p),1)
+ }else seen.set(key,p)
+ }
  list.sort((a,b)=>b.score-a.score)
  }
  for(const row of [...(db.queue||[]),...(db.history||[]),...(db.log||[])]){
- row.name=playerLogin(row.name)
- if(row.target)row.target=playerLogin(row.target)
+ row.name=rename(row.name)
+ if(row.target)row.target=rename(row.target)
+ }
+ for(const [old,login] of aliases){
+ const key='@'+login.toLowerCase()
+ if(old===key.slice(1))continue
+ for(const map of [db.picks,db.cool])if(map?.['@'+old]!=null){
+ map[key]??=map['@'+old];delete map['@'+old]
+ }
+ for(const prize of db.prizes||[])if(prize.key==='@'+old)prize.key=key
  }
  return db
 }
-function fmtPoints(n){return String(n).replace(".",",")}
+function fmtPoints(n){return String(Math.ceil(n))}
 function createGame(read,write,r,live=false){
 const icons=[0,1,2,3,4].map(i=>"art/"+i+".png")
 const month=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'}).slice(0,7)
@@ -27,24 +42,6 @@ const seed=['Dino','Gatãão','João','Didiiii','João de Barco','Riokão','Vic'
 
 const initial=read();let db=initial?JSON.parse(initial):{month:month(),players:live?[]:seed,queue:[],history:[],cool:{}}
 if(live)mergePlayers(db)
-if(live&&Array.isArray(db.opening)){
- for(const [before,login] of [['Ferrrrzoka','ferrzoka'],['Riokão','RRioki']]){
- const original=db.opening.find(p=>p.name===before)
- const player=db.players.find(p=>p.name===before)
- if(!original||!player)continue
- const duplicate=db.players.find(p=>p.name.toLowerCase()===login.toLowerCase())
- if(duplicate){
- player.score+=duplicate.score
- db.players.splice(db.players.indexOf(duplicate),1)
- }
- original.name=player.name=login
- for(const e of [...db.history,...db.queue,...(db.log||[])]){
- if(e.name===before)e.name=login
- if(e.target===before)e.target=login
- }
- db.players.sort((a,b)=>b.score-a.score)
- }
-}
 function findPlayer(name){
  if(live)name=playerLogin(name)
  const exact=db.players.find(p=>p.name.toLowerCase()===name.toLowerCase())
@@ -85,19 +82,21 @@ function participantKey(name){
 }
 function editParticipant(change,now,actor){
  tick(now)
- const {name,month,expected,score,luck,bad,id}=change
+ const {name,month,expected,luck,bad,id}=change
+ const score=change.score==null?null:Math.ceil(change.score)
  if(month!==db.month||typeof name!=='string'||!name.trim())throw Error('Participante inválido.')
  const p=findPlayer(name)
  const key=participantKey(name)
  const old=db.picks?.[key]||{}
  if(id&&db.log?.some(x=>x.editId===id))return
  if((p?.score??null)!==expected||(!p&&!db.picks?.[key]))throw Error('Saldo alterado. Confira e tente de novo.')
- if(score!=null&&(!Number.isSafeInteger(score*2)||score<0||score>1e9))throw Error('Use pontos inteiros ou meios pontos.')
+ if(score!=null&&(!Number.isSafeInteger(score*2)||score<0||score>1e9))throw Error('Use um saldo válido.')
  if(change.numbers){
  if((old.luck??null)!==change.wasLuck||(old.bad??null)!==change.wasBad)throw Error('Números alterados. Confira e tente de novo.')
  if(![luck,bad].every(n=>n===null||Number.isInteger(n)&&n>=1&&n<=20)||luck!==null&&luck===bad)throw Error('Escolha números diferentes entre 1 e 20.')
  }
  if(!p&&score===null&&!change.numbers)throw Error('Sem alteração.')
+ if(change.login&&(!p||!/^\w{1,25}$/.test(change.login)||!/^\d+$/.test(change.twitchId)))throw Error('Login inválido.')
  const log=db.log??=[]
  if(score!=null&&score!==p?.score){
  if(p)p.score=score
@@ -111,6 +110,15 @@ function editParticipant(change,now,actor){
  else db.picks[key]={luck,bad}
  log.push({time:now,name:p?.name||name,type:'Números',actor,score:score??p?.score??0,source:'Sorte '+(luck??'—')+' · Azar '+(bad??'—'),editId:id})
  }
+ if(change.login){
+ const before=p.name
+ p.login=change.login;p.twitchId=change.twitchId
+ if(before.toLowerCase()!==change.login)delete p.badges
+ mergePlayers(db,new Map([[before.toLowerCase(),change.login]]))
+ const linked=findPlayer(change.login)
+ linked.login=change.login;linked.twitchId=change.twitchId
+ log.push({time:now,name:linked.name,type:'Login',source:'Vínculo de '+before,score:linked.score,actor})
+ }
  save()
 }
 function command(name,body,now,auth){
@@ -121,7 +129,7 @@ function command(name,body,now,auth){
  }
  if(/^!(pontos|numeros)\s/i.test(body)){
  if(!live||!auth?.id||!(auth.moderator||auth.owner&&name==='femo0'))return
- const match=body.match(/^!(pontos|numeros)\s+@?(\w{1,25})\s+(\d{1,9}(?:[,.][05])?)(?:\s+(\d{1,2}))?$/i)
+ const match=body.match(/^!(pontos|numeros)\s+@?(\w{1,25})\s+(\d{1,9}(?:[,.]\d+)?)(?:\s+(\d{1,2}))?$/i)
  if(!match)return 'Use !pontos @login 40 ou !numeros @login 7 3'
  const p=findPlayer(match[2]),old=db.picks?.[participantKey(match[2])]
  const numbers=match[1].toLowerCase()==='numeros'
@@ -135,19 +143,17 @@ function command(name,body,now,auth){
  }catch(e){return e.message}
  }
  const key=participantKey(name)
- const pick=body.match(/^!(sorte|azar)\s+(\d{1,2})(?:\s+(\d{1,2}))?$/i)
+ const pick=body.match(/^!sorte\s+(\d{1,2})\s*,\s*(\d{1,2})$/i)
  if(pick){
- const old=db.picks?.[key]||{},isLuck=pick[1].toLowerCase()==='sorte'
- if(!isLuck&&pick[3])return
- const luck=isLuck?+pick[2]:old.luck??null,bad=!isLuck?+pick[2]:pick[3]?+pick[3]:old.bad??null
- const max=auth?.sub===false?10:20
- if([+pick[2],...(pick[3]?[+pick[3]]:[])].some(n=>n<1||n>max)||luck===bad)return 'Escolha números diferentes entre 1 e '+max+'.'
- if((old.luck!=null&&old.luck!==luck)||(old.bad!=null&&old.bad!==bad))return 'Número já escolhido. Peça a correção à moderação.'
+ const luck=+pick[1],bad=+pick[2],max=auth?.sub===false?10:20
+ if(luck===bad||Math.min(luck,bad)<1||Math.max(luck,bad)>max)return 'Escolha números diferentes entre 1 e '+max+'.'
+ const old=db.picks?.[key]
+ if(old?.luck&&old.bad)return 'Números já escolhidos. Peça a correção à moderação.'
  ;(db.picks??={})[key]={luck,bad}
  save()
- return 'Sorte '+(luck??'—')+' · Azar '+(bad??'—')
+ return 'Sorte '+luck+' · Azar '+bad
  }
-
+ if(/^!(sorte|azar)\b/i.test(body))return 'Use !sorte 1,2'
  const target=body.match(/^!alvo\s+@?(\w{1,25})$/i)
  const prize=db.prizes?.find(x=>x.key===key&&x.until>=now)
  if(!target||!prize)return
@@ -156,7 +162,7 @@ function command(name,body,now,auth){
  if(!p||!other||p===other)return
  if(prize.flash)[p.score,other.score]=[other.score,p.score]
  else{
- const amount=Math.floor(other.score/2)
+ const amount=Math.ceil(other.score/2)
  p.score+=amount;other.score-=amount
  }
  ;(db.log??=[]).push({time:now,type:prize.flash?'Troca':'Sorte',name:p.name,target:other.name,score:p.score,otherScore:other.score})
@@ -169,7 +175,7 @@ function applySpecial(e,p){
  if(e.value===e.pick.bad){
  const last=db.players.filter(x=>x!==p).sort((a,b)=>a.score-b.score||a.name.localeCompare(b.name))[0]
  if(!last)return
- const amount=Math.floor(p.score/4)
+ const amount=Math.ceil(p.score/4)
  p.score-=amount;last.score+=amount
  ;(db.log??=[]).push({time:e.start+3500,type:'Transferência',actor:'Azar',name:p.name,target:last.name,amount,score:p.score,otherScore:last.score})
  e.effect='Azar! '+amount+' pts para '+last.name
@@ -193,6 +199,7 @@ function tick(now){
  if(e.total==null){
  let p=findPlayer(e.name)
  if(!p)db.players.push(p={name:e.name,score:0,icon:e.icons[0]})
+ if(e.badges){p.badges=e.badges;p.login=e.name.toLowerCase()}
  p.score+=e.value
  applySpecial(e,p)
  e.total=p.score
@@ -206,13 +213,24 @@ function tick(now){
  }
  if(changed)save()
 }
-function play({name,sub,mode,amount,receipt,flash=false},now){
+function identify(login,badges){
+ const p=findPlayer(login)
+ if(!p||p.name.startsWith('Pix · '))return
+ if(p.login===login&&JSON.stringify(p.badges)===JSON.stringify(badges))return
+ p.login=login;p.badges=badges
+ if(p.name.toLowerCase()!==login)mergePlayers(db,new Map([[p.name.toLowerCase(),login]]))
+ save()
+}
+function play({name,sub,mode,amount,receipt,badges,flash=false},now){
  if(typeof name!=='string'||!/^[\p{L}\d_ .-]{1,25}$/u.test(name)||!name.trim())throw Error()
  name=name.trim()
  if(live&&mode!=='LivePix')name=playerLogin(name)
  if(live&&mode==='LivePix')name='Pix · '+name
- const key='@'+name.toLowerCase(),paid=mode==='LivePix'||mode==='Subs'
- if(!(live&&mode==='Subs')&&!['LivePix','!cass','Trinca'].includes(mode)||paid&&![4,6,8,10,12,20].includes(amount))throw Error()
+ const key='@'+name.toLowerCase(),paid=['LivePix','Subs','Sub','Resub','Bits'].includes(mode)
+ if(!paid&&!['!cass','Trinca'].includes(mode))throw Error('Evento inválido')
+ if(mode==='LivePix'&&![4,6,8,10,12,20].includes(amount))throw Error('Valor inválido')
+ if(mode==='Bits'&&(!Number.isSafeInteger(amount)||amount<=50))return
+ if(mode==='Subs'&&(!Number.isSafeInteger(amount)||amount<1))return
   if(live&&(paid||mode==='Trinca'&&receipt)){
  if(!receipt||db.receipts?.includes(receipt))return
  ;(db.receipts??=[]).push(receipt)
@@ -227,13 +245,14 @@ function play({name,sub,mode,amount,receipt,flash=false},now){
  save();return {icons,msg:'Sem trinca. Tente em 5 min.'}
  }
  }
- const sides=paid?amount:sub?20:10
+ const sides=mode==='LivePix'?amount:paid||sub?20:10
  const pick=!paid?db.picks?.[participantKey(name)]:undefined
- db.queue.push({name,icons,sides,pick,flash,value:r(1,sides+1),source:mode==='Subs'?amount+' subs presenteados':paid?'LivePix • R$ '+amount:sub?'!cass • Sub':'!cass • Sem sub',start:Math.max(now,(db.queue.at(-1)?.start||0)+8700)})
+ db.queue.push({name,badges,icons,sides,pick,flash,value:r(1,sides+1),source:({Subs:amount+(amount===1?' sub presenteado':' subs presenteados'),Sub:'Inscrição',Resub:'Renovação',Bits:amount+' Bits',LivePix:'LivePix • R$ '+amount})[mode]||(sub?'!cass • Sub':'!cass • Sem sub'),start:Math.max(now,(db.queue.at(-1)?.start||0)+8700)})
  save();return {icons:paid?null:icons,msg:db.queue.length>1?'Na fila • posição '+db.queue.length:'Rodada iniciada'}
 }
 
 function adjust(name,score,expected,now){
+ score=Math.ceil(score)
  if(live)name=playerLogin(name)
  tick(now)
  const p=db.players.find(x=>x.name.toLowerCase()===name.toLowerCase())
@@ -244,7 +263,7 @@ function adjust(name,score,expected,now){
  db.players.sort((a,b)=>b.score-a.score)
  save()
 }
-return {play,save,command,adjust,editParticipant,snapshot:()=>db,state(now){
+return {play,save,command,adjust,identify,editParticipant,snapshot:()=>db,state(now){
 tick(now)
 const e=db.queue[0]
 return {icons,players:db.players,history:db.history,month:db.month,pending:Math.max(0,db.queue.length-1),event:e&&{...e,age:now-e.start,value:e.total!=null?e.value:null}}

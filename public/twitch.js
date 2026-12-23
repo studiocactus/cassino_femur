@@ -1,13 +1,22 @@
-function listener(win,command=()=>{},report=()=>{}){
- const pending=new Map(),seen=new Map()
+function listener(win,command=()=>{},report=()=>{},identify=()=>{}){
+ const pending=new Map(),seen=new Map(),bundles=new Map()
  return function line(raw,now=Date.now()){
  const gift=raw.match(/^@(\S+) :tmi\.twitch\.tv USERNOTICE #femo0(?: |$)/)
  if(gift){
  const tags=Object.fromEntries(gift[1].split(';').map(x=>x.split('=')))
- if(tags['msg-id']!=='submysterygift'||!tags.id||!/^\w{1,25}$/.test(tags.login||'')||tags.login.toLowerCase()==='ananonymousgifter'||tags['user-id']==='274598607')return
+ if(!tags.id||!/^\w{1,25}$/.test(tags.login||'')||tags.login.toLowerCase()==='ananonymousgifter'||tags['user-id']==='274598607')return
  if(tags['source-room-id']&&tags['source-room-id']!==tags['room-id'])return
+ const kind=tags['msg-id'],name=tags.login.toLowerCase()
  const amount=Number(tags['msg-param-mass-gift-count'])
- if([4,6,8,10,12,20].includes(amount))win({name:tags.login.toLowerCase(),mode:'Subs',amount,receipt:'twitch:'+tags.id},now)
+ const receipt='twitch:'+tags.id
+ if(kind==='sub'||kind==='resub')win({name,mode:kind==='sub'?'Sub':'Resub',amount:1,receipt},now)
+ const origin=tags['msg-param-origin-id']
+ for(const [key,at] of bundles)if(now-at>300000)bundles.delete(key)
+ if(kind==='submysterygift'&&amount>0){
+ bundles.set(origin||tags.id,now)
+ win({name,mode:'Subs',amount,receipt},now)
+ }
+ if(kind==='subgift'&&!tags['msg-param-community-gift-id']&&!bundles.has(origin))win({name,mode:'Subs',amount:1,receipt},now)
  return
  }
  const m=raw.match(/^@(\S+) :([\w]+)!\S+ PRIVMSG #femo0 :(.*)$/i)
@@ -15,6 +24,9 @@ function listener(win,command=()=>{},report=()=>{}){
  const tags=Object.fromEntries(m[1].split(';').map(x=>x.split('=')))
  if(!tags.id||seen.has(tags.id)||tags['source-room-id']&&tags['source-room-id']!==tags['room-id'])return
  const sender=m[2].toLowerCase(),body=m[3].trim()
+ const badges=String(tags.badges||'').split(',').filter(x=>/^[a-z0-9_-]+\/[a-z0-9_-]+$/i.test(x))
+ if(sender!=='streamelements'&&tags['user-id'])identify(sender,badges)
+ if(Number(tags.bits)>50&&sender!=='ananonymouscheerer'&&sender!=='anonymouscheerer')win({name:sender,mode:'Bits',amount:Number(tags.bits),receipt:'bits:'+tags.id,badges},now)
  if(sender!=='streamelements'&&!/^!(cass$|transferir\s|pontos\s|numeros\s|sorte\s|azar\s|alvo\s)/i.test(body))return
  for(const map of [seen,pending])for(const [k,v] of map)if(now-v.time>300000)map.delete(k)
  seen.set(tags.id,{time:now})
@@ -36,7 +48,7 @@ function listener(win,command=()=>{},report=()=>{}){
  if(!['0','1'].includes(tags.subscriber)&&!tags.badges)return
  if(body.toLowerCase()!=='!cass'){command(sender,body,now);return}
  report(sender,"!cass · "+(sub?"Sub":"Sem sub"))
- pending.set(sender,{time:now,sub})
+ pending.set(sender,{time:now,sub,badges})
  return
  }
  const clean=body.normalize('NFC').replace(/[\u200B-\u200F\uFEFF]/g,'').replace(/\s+/g,' ')
@@ -49,12 +61,12 @@ function listener(win,command=()=>{},report=()=>{}){
  report(name,[hit[2],hit[3],hit[4]].join(" · "))
  const result=hit[5].match(/PARABÉNS\s+@(\w+)\s*!\s*Você conseguiu os 3\s+(\S+)\s+e ganhou o jackpot!/iu)
  if(result&&result[1].toLowerCase()===name&&[hit[3],hit[4],result[2]].every(x=>x===hit[2]))
- win({name,sub:entry.sub,mode:'Trinca',receipt:'cass:'+tags.id},now)
+ win({name,sub:entry.sub,badges:entry.badges,mode:'Trinca',receipt:'cass:'+tags.id},now)
  }
 }
-function connect(win,command,report=()=>{},ready,record){
+function connect(win,command,report=()=>{},ready,record,identify){
  const status={connected:false}
- const receive=listener(win,command,report)
+ const receive=listener(win,command,report,identify)
  let retry=2000
  function open(){
  const ws=new WebSocket('wss://irc-ws.chat.twitch.tv:443')
@@ -85,9 +97,9 @@ function connect(win,command,report=()=>{},ready,record){
 if(typeof module!=='undefined')module.exports={connect,listener}
 
 
-function startEvents(win,command,report){
+function startEvents(win,command,report,identify){
  const state={connected:false}
- const accept=listener(win,command,report)
+ const accept=listener(win,command,report,identify)
  let failures=0,active
  function start(url='wss://eventsub.wss.twitch.tv/ws',previous){
  const ws=new WebSocket(url)
@@ -135,8 +147,13 @@ function startEvents(win,command,report){
 function handleTwitchEvent(meta,payload,accept,win,id){
  const e=payload.event
  if(!e||e.broadcaster_user_id!==id)return
- if(payload.subscription.type==='channel.subscription.gift'){
- if(!e.is_anonymous&&e.user_login&&[4,6,8,10,12,20].includes(e.total))
+ const type=payload.subscription.type
+ if(type==='channel.bits.use'||type==='channel.cheer'){
+ if(!e.is_anonymous&&e.user_login&&e.bits>50)win({name:e.user_login,mode:'Bits',amount:e.bits,receipt:'bits:'+meta.message_id},Date.now())
+ }else if(type==='channel.subscribe'||type==='channel.subscription.message'){
+ if(e.user_login&&!e.is_gift)win({name:e.user_login,mode:type==='channel.subscribe'?'Sub':'Resub',amount:1,receipt:'sub:'+meta.message_id},Date.now())
+ }else if(type==='channel.subscription.gift'){
+ if(!e.is_anonymous&&e.user_login&&e.total>0)
  win({name:e.user_login,mode:'Subs',amount:e.total,receipt:'gift:'+meta.message_id},Date.now())
  }else if(payload.subscription.type==='channel.chat.message'){
  if(e.source_broadcaster_user_id&&e.source_broadcaster_user_id!==id)return

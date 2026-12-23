@@ -4,14 +4,10 @@ function donation(m,since){
  if(!/^[\p{L}\d_ .-]{1,25}$/u.test(name))return
  return {mode:'LivePix',amount:m.amount/100,name,receipt:m.id}
 }
-function connect(award){
+let token,expires=0
+async function recent(since){
  const {LIVEPIX_ID:client_id,LIVEPIX_SECRET:client_secret}=process.env
- const status={state:'desativada'}
- if(!client_id||!client_secret)return status
- let token,expires=0
- const since=Date.now()
- async function poll(){
- try{
+ if(!client_id||!client_secret)return null
  if(Date.now()>=expires){
  const res=await fetch('https://oauth.livepix.gg/oauth2/token',{method:'POST',body:new URLSearchParams({client_id,client_secret,grant_type:'client_credentials',scope:'messages:read'}),signal:AbortSignal.timeout(10000)})
  if(!res.ok)throw Error()
@@ -22,10 +18,15 @@ function connect(award){
  const res=await fetch('https://api.livepix.gg/v2/messages?currency=BRL&limit=100',{headers:{Authorization:'Bearer '+token},signal:AbortSignal.timeout(10000)})
  if(!res.ok){if(res.status===401)expires=0;throw Error()}
  const {data}=await res.json()
- for(const m of data.reverse()){
- const event=donation(m,since)
- if(event)award(event,Date.now())
- }
+ return data.reverse().map(m=>donation(m,since)).filter(Boolean)
+}
+function connect(award){
+ const status={state:'desativada'}
+ if(!process.env.LIVEPIX_ID||!process.env.LIVEPIX_SECRET)return status
+ const since=Date.now()
+ async function poll(){
+ try{
+ for(const event of await recent(since))award(event,Date.now())
  status.state='conectada'
  }catch{status.state='erro'}
  setTimeout(poll,status.state==='erro'?30000:5000)
@@ -33,4 +34,4 @@ function connect(award){
  poll()
  return status
 }
-module.exports={connect,donation}
+module.exports={connect,donation,recent}

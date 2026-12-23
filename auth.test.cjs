@@ -11,7 +11,7 @@ test('OAuth e EventSub',async t=>{
  t.mock.method(global,'fetch',async(url,opt)=>{
  let result
  if(url.endsWith('/token'))result={access_token:'test-access',refresh_token:'test-refresh'}
- if(url.endsWith('/validate'))result={client_id:'test',user_id:'42',login,scopes:['user:read:chat','channel:read:subscriptions'],expires_in:3600}
+ if(url.endsWith('/validate'))result={client_id:'test',user_id:'42',login,scopes:['user:read:chat','channel:read:subscriptions','bits:read'],expires_in:3600}
  if(url.includes('users?'))result={data:[{display_name:'Femo0',login}]}
  if(url.includes('streams?'))result={data:[{}]}
  if(url.includes('eventsub/')){subscriptions.push(JSON.parse(opt.body));result={}}
@@ -43,7 +43,8 @@ test('OAuth e EventSub',async t=>{
  assert.equal(restricted.code,401)
  const sub={method:'POST',query:{action:'events'},body:{session:'session-token'},headers:{cookie,origin:'https://cassinofemur.vercel.app'}}
  await auth(sub,response)
- assert.equal(subscriptions.length,2)
+ assert.equal(subscriptions.length,5)
+ assert.ok(subscriptions.some(s=>s.type==='channel.bits.use'))
  assert.equal(subscriptions[0].condition.user_id,'42')
  await auth({...sub,headers:{cookie,origin:'https://example.org'}},response)
  assert.equal(response.code,403)
@@ -96,7 +97,7 @@ test('Acompanhamento sem acesso a tokens ou alterações do ranking',async()=>{
  assert(!('log' in overlay||'activity' in overlay))
  assert.equal((await call('POST','overlay')).code,403)
 })
-test('Meio ponto sobrevive à importação, espelhamento e próxima rodada',()=>{
+test('Saldo arredondado para cima na edição, espelhamento e próxima rodada',()=>{
  const {snapshot}=require('./lib/mirror.cjs')
  let db
  const game=require('./public/game.js')(()=>db,data=>db=data,(a,b)=>b?5:0,true)
@@ -104,22 +105,22 @@ test('Meio ponto sobrevive à importação, espelhamento e próxima rodada',()=>
  game.adjust('Teste',32.5,null,t)
  game.play({mode:'Trinca',name:'teste',sub:true},t)
  const state=game.state(t+4000)
- assert.equal(snapshot(state).players[0].score,37.5)
- assert.equal(snapshot(state).event.total,37.5)
+ assert.equal(snapshot(state).players[0].score,38)
+ assert.equal(snapshot(state).event.total,38)
  assert.equal(JSON.parse(db).players.length,1)
 })
 
-test('Sorte e azar separados, D10 no início do mês e correções por cargo',()=>{
+test('Sorte e azar juntos, D10 no início do mês e correções por cargo',()=>{
  const create=require('./public/game.js')
  const game=create(()=>null,()=>{},(a,b)=>b?8:0,true)
  const t=Date.parse('2026-12-03T15:00:00Z')
  const read=listener(game.play,game.command)
  const send=(id,user,text,badge='')=>read('@id='+id+';user-id=123;room-id=99;subscriber=0;badges='+badge+' :'+user+'!u@host PRIVMSG #femo0 :'+text,t)
  send(1,'ana','!azar 8')
- send(2,'ana','!sorte 8')
- send(3,'ana','!sorte 11')
- assert.deepEqual(game.snapshot().picks['@ana'],{luck:null,bad:8})
- send(4,'ana','!sorte 3')
+ send(2,'ana','!sorte 8,8')
+ send(3,'ana','!sorte 11,8')
+ assert.equal(game.snapshot().picks?.['@ana'],undefined)
+ send(4,'ana','!sorte 3,8')
  assert.equal(game.snapshot().players.length,0)
  game.adjust('Ana',32,null,t)
  game.adjust('Bia',2,null,t)
@@ -130,11 +131,11 @@ test('Sorte e azar separados, D10 no início do mês e correções por cargo',()
  assert.deepEqual(game.state(t+4000).players.map(p=>p.score),[30,12])
  send(7,'mod','!pontos @ana 31,5','moderator/1')
  send(8,'mod','!numeros @ana 8 4','moderator/1')
- assert.equal(game.snapshot().players[0].score,31.5)
+ assert.equal(game.snapshot().players[0].score,32)
  assert.deepEqual(game.snapshot().picks['@ana'],{luck:8,bad:4})
  game.play({name:'ana',sub:false,mode:'Trinca'},t+10000)
  read('@id=9;subscriber=0;badges= :ana!u@host PRIVMSG #femo0 :!alvo @bia',t+15000)
- assert.deepEqual(game.state(t+16000).players.map(p=>p.score),[45.5,6])
+ assert.deepEqual(game.state(t+16000).players.map(p=>p.score),[46,6])
 })
 test('Edição remota confirmada pelo canal, sem sobrescrever saldos alterados',async()=>{
  const {mirror}=require('./lib/mirror.cjs')
@@ -157,10 +158,10 @@ test('Edição remota confirmada pelo canal, sem sobrescrever saldos alterados',
  const update=(await share()).body.edit
  assert.equal(update.id,id)
  g.editParticipant(update,t,update.actor)
- assert.equal(g.snapshot().players[0].score,18.5)
+ assert.equal(g.snapshot().players[0].score,19)
  assert.equal((await share({id})).body.edit,null)
  assert.equal((await call('admin','edit',edit)).code,409)
- const mod={...edit,expected:18.5,numbers:true,luck:3,bad:9,wasLuck:null,wasBad:null}
+ const mod={...edit,expected:19,numbers:true,luck:3,bad:9,wasLuck:null,wasBad:null}
  assert.ok((await call('moderator','edit',mod)).body.id)
  const patch=(await share({id})).body.edit
  g.editParticipant(patch,t,patch.actor)
@@ -189,4 +190,30 @@ test('Login de moderação exige o canal femo0 e revalida o cargo na edição',a
  const denied=res()
  await auth({method:'POST',headers:{cookie,origin:'https://cassinofemur.vercel.app'},query:{action:'edit'}},denied)
  assert.equal(denied.code,401)
+})
+
+test('Uma inscrição, renovação, presente único e Bits acima de 50 valem D20',()=>{
+ const g=require('./public/game.js')(()=>null,()=>{},(a,b)=>b?20:0,true)
+ const now=Date.now()
+ let i=0
+ const send=(type,props={})=>{
+ const meta={message_id:String(++i)}
+ const e={broadcaster_user_id:'42',user_login:'teste',...props}
+ for(let n=0;n<2;n++)handleTwitchEvent(meta,{subscription:{type},event:e},()=>{},(event)=>g.play(event,now),'42')
+ }
+ send('channel.bits.use',{bits:50})
+ send('channel.subscribe',{is_gift:true})
+ send('channel.subscription.gift',{is_anonymous:true,total:1})
+ assert.equal(g.snapshot().queue.length,0)
+ send('channel.bits.use',{bits:51})
+ send('channel.subscribe',{is_gift:false})
+ send('channel.subscription.message')
+ send('channel.subscription.gift',{total:1})
+ assert.deepEqual(g.snapshot().queue.map(e=>e.sides),[20,20,20,20])
+ const reader=listener(g.play,undefined,undefined,g.identify)
+ reader('@id=cheer;bits=51;user-id=123;badges=moderator/1 :teste!u@host PRIVMSG #femo0 :Cheer51',now)
+ assert.equal(g.snapshot().queue.length,5)
+ g.state(now+50000)
+ reader('@id=chat;user-id=123;badges=vip/1,subscriber/12 :teste!u@host PRIVMSG #femo0 :oi',now+51000)
+ assert.deepEqual(g.snapshot().players[0].badges,['vip/1','subscriber/12'])
 })

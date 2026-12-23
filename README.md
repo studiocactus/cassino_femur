@@ -1,12 +1,12 @@
-# Cassino Fêmur
+# Cassino Femo0
 
-![Cassino Fêmur](public/capa.png)
+![Cassino Femo0](public/capa.png)
 
 ## Site na Vercel
 
 Acesse https://cassinofemur.vercel.app/ e entre com a Twitch do canal femo0. Na primeira entrada, escolha o JSON do mês atual ou um placar vazio. O simulador fica disponível na página de entrada. Na conta autenticada, confira o indicador da transmissão e aguarde a confirmação do chat e dos presentes antes de iniciar a competição.
 
-A Vercel recebe TWITCH_CLIENT_ID e TWITCH_CLIENT_SECRET em produção. O retorno cadastrado é https://cassinofemur.vercel.app/api/callback. Somente o servidor processa as credenciais e os tokens. A sessão dura até sete dias. Permissões solicitadas: user:read:chat e channel:read:subscriptions. Não há envio de mensagens. O login do canal é verificado antes de liberar a sessão. O botão Sair encerra a sessão deste navegador.
+A Vercel recebe TWITCH_CLIENT_ID e TWITCH_CLIENT_SECRET em produção. O retorno cadastrado é https://cassinofemur.vercel.app/api/callback. Somente o servidor processa as credenciais e os tokens. A sessão dura até sete dias. Permissões solicitadas: user:read:chat, channel:read:subscriptions e bits:read. Não há envio de mensagens. O login do canal é verificado antes de liberar a sessão. O botão Sair encerra a sessão deste navegador.
 
 **Escolha apenas um monitor por vez.** A versão online usa EventSub com o painel de femo0 aberto e armazenamento no perfil atual. Em Overlays da live, use Prévia para ver um exemplo isolado do ranking real. Depois copie o link privado de cada fonte para o OBS. Os links são de leitura e valem por um ano. O Top 3 aparece ao carregar e segue o intervalo de 1 a 120 minutos e a duração de 4 a 45 segundos do painel. O serviço local mantém uma contagem independente. Se usar o servidor para operação contínua, abra o painel 127.0.0.1 e não inicie uma segunda contagem no site. Não misture os dois placares. Baixe um JSON após cada live. O status da transmissão é consultado a cada minuto. Para testar sem interferir, acesse https://cassinofemur.vercel.app/?demo.
 
@@ -36,15 +36,16 @@ Para alterar o intervalo do resumo, acrescente `&intervalo=120` em segundos, mí
 ## Entradas automáticas
 
 - O servidor combina !cass e o jackpot do StreamElements por login em até cinco minutos. O status do autor no comando determina D10 ou D20 para sub. Não há novo sorteio de trinca.
-- Um pacote Twitch identificado de 4, 6, 8, 10, 12 ou 20 subs dá um dado de igual número de faces ao presenteador. O gatilho é o aviso coletivo submysterygift com msg-param-mass-gift-count. Avisos por destinatário, presentes anônimos e pacotes de outros tamanhos são ignorados. Não há soma entre compras. Bits desativados.
-- LivePix opcional. Crie Dados/local.env com LIVEPIX_ID e LIVEPIX_SECRET, um por linha no formato CHAVE=valor, e reinicie. Use credenciais da conta do canal com escopo messages:read. Não envie esse arquivo para terceiros. A consulta a /v2/messages lê até 100 mensagens recentes a cada 5 segundos. Só aceita novas mensagens em BRL sem marcação de conteúdo, com nomes compatíveis e valores exatos de R$ 4, 6, 8, 10, 12 ou 20. A identificação Pix fica separada do login Twitch, pois o nome informado pelo doador não comprova a titularidade da conta. Homônimos Pix compartilham pontos.
+- Uma inscrição nova, renovação anunciada ou presente identificado dá D20. Pacotes geram um D20 para o presenteador. São ignorados eventos individuais vinculados ao pacote e presentes anônimos. Bits acima de 50 por evento dão um D20. A versão local usa avisos de chat, a versão da Vercel usa EventSub. Refaça o login para conceder bits:read.
+- A classificação geral mostra as badges oficiais observadas nas mensagens da Twitch. No painel do canal, use Editar e preencha Login Twitch para vincular um apelido. Confira a pessoa antes de confirmar. A consulta verifica a existência da conta e não comprova que o apelido pertence a ela.
+- LivePix opcional. Na Vercel, configure LIVEPIX_ID e LIVEPIX_SECRET na produção. Para o serviço local, crie Dados/local.env com LIVEPIX_ID e LIVEPIX_SECRET, um por linha no formato CHAVE=valor, e reinicie. Use credenciais da conta do canal com escopo messages:read. Não envie esse arquivo para terceiros. A consulta a /v2/messages lê até 100 mensagens recentes a cada 5 segundos. Só aceita novas mensagens em BRL sem marcação de conteúdo, com nomes compatíveis e valores exatos de R$ 4, 6, 8, 10, 12 ou 20. A identificação Pix fica separada do login Twitch, pois o nome informado pelo doador não comprova a titularidade da conta. Homônimos Pix compartilham pontos.
 - Valide os formatos de eventos reais antes de uma competição. Acesso anônimo, mudanças no texto do bot, interrupções e eventos não entregues no chat podem causar perda de rodadas. Não há recuperação de eventos offline nem envio de mensagens ao chat.
 
 ## Sorte e azar durante todo o mês
 
-Todos podem enviar `!sorte 7` e `!azar 3` separadamente, em qualquer ordem, antes de jogar. Escolha dois números diferentes de 1 a 10 para não inscritos ou de 1 a 20 para inscritos. A primeira escolha de cada tipo vale no mês. Correções ficam a cargo do streamer ou da moderação. Os efeitos só valem em trincas do !cass. Os números ficam registrados no momento em que a jogada entra na fila. Quem só escolheu números aparece no painel e ainda não disputa o último lugar.
+Todos podem enviar `!sorte 1,2` antes de jogar. O primeiro número é a sorte, o segundo é o azar. Escolha dois números diferentes de 1 a 10 para não inscritos ou de 1 a 20 para inscritos. A primeira escolha de cada tipo vale no mês. Correções ficam a cargo do streamer ou da moderação. Os efeitos só valem em trincas do !cass. Os números ficam registrados no momento em que a jogada entra na fila. Quem só escolheu números aparece no painel e ainda não disputa o último lugar.
 
-Após somar o dado, sorte abre dois minutos para `!alvo @login` e transfere metade dos pontos do alvo Twitch. Para o relâmpago configure RELAMPAGO_ATE em Dados/local.env com data e hora ISO incluindo fuso, por exemplo 2026-12-30T22:00:00-03:00, e reinicie. Até o horário configurado a sorte permite trocar os placares em vez de transferir metade. Azar envia 25% ao outro participante com menos pontos, com desempate alfabético. Sem outro participante não há transferência. Frações são arredondadas para baixo.
+Após somar o dado, sorte abre dois minutos para `!alvo @login` e transfere metade dos pontos do alvo Twitch. Para o relâmpago configure RELAMPAGO_ATE em Dados/local.env com data e hora ISO incluindo fuso, por exemplo 2026-12-30T22:00:00-03:00, e reinicie. Até o horário configurado a sorte permite trocar os placares em vez de transferir metade. Azar envia 25% ao outro participante com menos pontos, com desempate alfabético. Sem outro participante não há transferência. Saldos e quantias transferidas são arredondados para cima.
 
 ## Dados
 

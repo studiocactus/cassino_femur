@@ -56,7 +56,7 @@ const server=http.createServer(async(req,res)=>{
  }
  fs.renameSync(path,'Dados/transicao-'+Date.now()+'.jsonl')
  }
- chat=require('./twitch.cjs').connect(award,live.command,report,recover)
+ chat=require('./twitch.cjs').connect(award,live.command,report,recover,undefined,live.identify)
  pix=require('./livepix.cjs').connect(award)
  setInterval(()=>{live.state(Date.now());game.state(Date.now())},250)
 })

@@ -2,7 +2,7 @@ const fs=require('fs')
 const read=f=>fs.readFileSync(__dirname+'/'+f,'utf8')
 const png=f=>'data:image/png;base64,'+fs.readFileSync(__dirname+'/../Arquivos/'+f+'.png').toString('base64')
 const imgs=['Femo0/Badge/Femo0-36','Femo0/Emote/Femo0-112','Live/Amor-112','Live/CRAC-112','Live/Toxico-112'].map(png)
-const page=`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Chat Fêmur • Prévia</title>
+const page=`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Chat Femo0 • Prévia</title>
 <style>${read('CSS.css')}
 body{display:grid;place-items:center;background:#0d0c19}
 #stage{position:relative;width:min(416px,100vw);height:min(440px,100vh)}

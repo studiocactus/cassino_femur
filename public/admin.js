@@ -1,6 +1,6 @@
 const asset=path=>window.images?.[path]||path
 const storageKey='femur.live.v1'
-let owner=false,channel,adminKey,latest,archiveKeys=[]
+let pixStatus,owner=false,channel,adminKey,latest,archiveKeys=[]
 function storeData(data,month){
  localStorage.setItem(month?storageKey+'.'+month:storageKey,data)
 }
@@ -22,12 +22,12 @@ function browserState(){
  const game=openGame()
  const s=game.state(Date.now())
  latest=game.snapshot()
- return {...s,connected:!!channel?.connected}
+ return {...s,pix:pixStatus,connected:!!channel?.connected}
 }
 function download(data){
  const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}))
  const a=document.createElement('a')
- a.href=url;a.download='Cassino-Femur-'+data.month+'.json';a.click()
+ a.href=url;a.download='Cassino-Femo0-'+data.month+'.json';a.click()
  setTimeout(()=>URL.revokeObjectURL(url),5000)
 }
 function validate(data,month){
@@ -55,7 +55,7 @@ function setupAdmin(readOnly=false){
  <div class="heading"><h2>Balanço mensal</h2><small id="saved"></small></div>
  <div id="stats"></div>
  <div class="row"><input id="search" placeholder="Buscar participante" aria-label="Buscar participante"><button id="newPlayer">Adicionar</button></div>
- <p>Escolhas pelo chat · <code>!sorte 7</code> e <code>!azar 13</code></p>
+ <p>Escolhas pelo chat · <code>!sorte 1,2</code> · <code>sorte,azar</code></p>
  <div id="people"></div>
  <div class="row"><button id="export">Baixar JSON</button><button id="import">Restaurar JSON</button><input hidden type="file" accept=".json" id="upload"><select aria-label="Arquivos anteriores" id="past" hidden></select></div>
  <p id="notice" role="status"></p>
@@ -112,14 +112,20 @@ function setupAdmin(readOnly=false){
  if(list.childElementCount>6)list.lastChild.remove()
  }
  const lead=()=>{
- if(hosted)startSharing()
+ if(hosted){startSharing();startPix()}
  const base=window.initialRanking
  const existing=openGame().snapshot()
+ if(localStorage.getItem(storageKey))storeData(JSON.stringify(existing))
  if(base&&base.month===existing.month&&!existing.players.length&&!existing.queue.length&&!existing.history.length&&!existing.log?.length){
  storeData(JSON.stringify(validate(base,existing.month)))
  }
  owner=true
- channel=(hosted?startEvents:connect)((event,now)=>mutation(g=>g.play(event,now)),(...args)=>mutation(g=>g.command(...args)),report)
+ const award=(event,now)=>mutation(g=>g.play(event,now)),command=(...args)=>mutation(g=>g.command(...args))
+ const identify=(login,badges)=>{
+ const p=latest?.players.find(p=>p.name.toLowerCase()===login)
+ if(p&&(p.login!==login||JSON.stringify(p.badges)!==JSON.stringify(badges)))mutation(g=>g.identify(login,badges))
+ }
+ channel=hosted?startEvents(award,command,report,identify):connect(award,command,report,undefined,undefined,identify)
  return new Promise(()=>{})
  }
  if(navigator.locks)navigator.locks.request(storageKey,lead)
@@ -128,9 +134,9 @@ function setupAdmin(readOnly=false){
 function adjust(name,current){
  const result=prompt('Novo total de pontos de '+name,current??0)
  if(result===null)return
- if(!/^\d{1,10}([.,][05])?$/.test(result))return $('notice').textContent='Use pontos inteiros ou meios pontos, como 32,5.'
+ if(!/^\d{1,10}([.,][05])?$/.test(result))return $('notice').textContent='Use um valor positivo. Frações arredondam para cima.'
  mutation((g,now)=>{
- g.adjust(name,Number(result.replace(",",".")),current,now)
+ g.adjust(name,Math.ceil(Number(result.replace(",","."))),current,now)
  $('notice').textContent='Placar salvo para '+name+'.'
  })
 }
@@ -139,29 +145,43 @@ function editPlayer(p,pick){
  const remote=staff()
  const dialog=document.createElement('dialog')
  dialog.id='participantEditor'
- dialog.innerHTML='<form><h2></h2><label>Pontos<input name="score" type="number" min="0" step="0.5" max="1000000000"></label><label>Sorte<input name="luck" type="number" min="1" max="20"></label><label>Azar<input name="bad" type="number" min="1" max="20"></label><p role="status"></p><div class="row"><button type="button">Cancelar</button><button type="submit">Salvar</button></div></form>'
+ dialog.innerHTML='<form><h2></h2><label>Login Twitch<input name="login" maxlength="25" placeholder="@login"></label><label>Pontos<input name="score" type="number" min="0" step="any" max="1000000000"></label><label>Sorte<input name="luck" type="number" min="1" max="20"></label><label>Azar<input name="bad" type="number" min="1" max="20"></label><p role="status"></p><div class="row"><button type="button">Cancelar</button><button type="submit">Salvar</button></div></form>'
  const form=dialog.firstChild,fields=form.elements,msg=form.querySelector('p'),month=latest.month
  form.querySelector('h2').textContent=p.name
+ fields.login.parentElement.hidden=remote||p.score==null
+ fields.login.value=p.login||''
  fields.score.value=p.score??''
  fields.score.required=p.score!=null
  fields.luck.value=pick.luck??''
  fields.bad.value=pick.bad??''
  fields.luck.disabled=fields.bad.disabled=account?.role==='admin'
- msg.textContent=remote?'A alteração será confirmada pelo painel do Fêmur.':'Use números diferentes. Deixe em branco para limpar uma escolha.'
+ msg.textContent=remote?'A alteração será confirmada pelo painel do Femo0.':'Use números diferentes. Deixe em branco para limpar uma escolha.'
  form.querySelector('button').onclick=()=>dialog.close()
  dialog.onclose=()=>dialog.remove()
  form.onsubmit=async event=>{
  event.preventDefault()
  const value=k=>fields[k].value===''?null:fields[k].valueAsNumber
- const score=value('score'),luck=value('luck'),bad=value('bad')
+ const score=value('score')==null?null:Math.ceil(value('score')),luck=value('luck'),bad=value('bad')
  const wasLuck=pick.luck??null,wasBad=pick.bad??null
  const numbers=account?.role!=='admin'&&(luck!==wasLuck||bad!==wasBad)
  if(numbers&&luck!=null&&luck===bad){msg.textContent='Sorte e azar precisam ser diferentes.';return}
- if(score===p.score&&!numbers)return dialog.close()
+ const login=remote?'':fields.login.value.trim().toLowerCase().replace(/^@/,'')
+ if(score===p.score&&!numbers&&(!login||login===p.login))return dialog.close()
  const change={name:p.name,month,expected:p.score,score,numbers,luck,bad,wasLuck,wasBad}
  const submit=form.querySelector('[type=submit]')
  submit.disabled=true
  try{
+ if(login&&login!==p.login){
+ if(!/^\w{1,25}$/.test(login))throw Error('Confira o login da Twitch.')
+ msg.textContent='Consultando a Twitch…'
+ const response=await fetch('https://cassinofemur.vercel.app/api/profile?login='+encodeURIComponent(login))
+ if(!response.ok)throw Error(response.status===404?'Conta não encontrada.':'Não foi possível verificar o login.')
+ const profile=await response.json()
+ if(profile.login!==login)throw Error('A conta não corresponde ao login.')
+ const duplicate=latest.players.find(other=>other.name.toLowerCase()===login&&other.name!==p.name)
+ if(!confirm('Vincular '+p.name+' a @'+login+'?'+(duplicate?' Os saldos serão somados.':''))){submit.disabled=false;msg.textContent='Vínculo cancelado.';return}
+ change.login=login;change.twitchId=profile.id
+ }
  if(remote||local){
  if(remote&&pendingEdit)throw Error('Aguarde a confirmação do último ajuste.')
  const r=await fetch(local?'/participant':'/api/auth?action=edit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(change)})
@@ -172,7 +192,7 @@ function editPlayer(p,pick){
  if(!owner)throw Error('Edite na aba principal.')
  openGame().editParticipant(change,Date.now(),'femo0')
  }
- $('notice').textContent=remote?'Aguardando confirmação do Fêmur…':'Alteração salva.'
+ $('notice').textContent=remote?'Aguardando confirmação do Femo0…':'Alteração salva.'
  dialog.close()
  }catch(e){msg.textContent=e.message;submit.disabled=false}
  }
@@ -274,6 +294,9 @@ async function enter(){
  const example=createGame(()=>null,()=>{},(a,b)=>b?17:0)
  const now=Date.now()
  example.play({name:'Guay',sub:true,mode:'Trinca'},now)
+ example.snapshot().players[0].badges=['broadcaster/1']
+ example.snapshot().players[1].badges=['moderator/1']
+ example.snapshot().players[2].badges=['vip/1']
  const refresh=()=>render({...example.state(Date.now()),interval:60,duration:Math.min(45,Math.max(4,+new URLSearchParams(location.search).get('duracao')||8))})
  refresh();setInterval(refresh,250)
  return
@@ -328,6 +351,22 @@ async function enter(){
  }catch{gate('Conexão indisponível','Não foi possível verificar a sessão. Recarregue a página para tentar novamente.')}
 }
 window.addEventListener('DOMContentLoaded',enter)
+function startPix(){
+ let since=Date.now()
+ async function check(){
+ try{
+ const r=await fetch('/api/auth?action=pix&since='+since,{cache:'no-store'})
+ if(!r.ok)throw Error()
+ const {events,now}=await r.json()
+ if(!events){pixStatus='desativada';return}
+ for(const event of events)mutation((g,t)=>g.play(event,t))
+ since=Math.max(since,now-60000)
+ pixStatus='conectada'
+ }catch{pixStatus='indisponível'}
+ setTimeout(check,pixStatus==='conectada'?5000:30000)
+ }
+ check()
+}
 function startSharing(){
  const note=document.createElement('p')
  $('admin').append(note)
@@ -373,7 +412,7 @@ function watchPanel(){
  if(data.players)mergePlayers(data)
  if(!saved&&(!base||obs)){
  active=null
- $('status').textContent='Aguardando o painel do Fêmur'
+ $('status').textContent='Aguardando o painel do Femo0'
  info.textContent='Nenhum fechamento disponível.'
  return
  }
@@ -400,7 +439,7 @@ function watchPanel(){
  $('status').textContent='Fechamento de '+date
  $('queue').textContent=''
  $('history').textContent='O fechamento contém os saldos finais.'
- info.textContent=summary+' · Somente leitura. O placar ao vivo aparece quando o painel do Fêmur se conecta.'
+ info.textContent=summary+' · Somente leitura. O placar ao vivo aparece quando o painel do Femo0 se conecta.'
  }else{
  info.textContent=(data.editable?'Equipe · ':'Somente leitura · ')+summary+' · atualizado em '+new Date(data.at).toLocaleString('pt-BR')
  if(offline||now-data.at>45000)$('status').textContent='Último placar recebido · sem atualização'
@@ -417,7 +456,7 @@ function watchPanel(){
  if(data)lastSeen=data
  if(!obs&&pendingEdit){
  if(data?.ack?.id===pendingEdit.id){
- $('notice').textContent=data.ack.error||'Alteração confirmada pelo painel do Fêmur.'
+ $('notice').textContent=data.ack.error||'Alteração confirmada pelo painel do Femo0.'
  pendingEdit=null
  }else if(Date.now()-pendingEdit.time>35000){
  $('notice').textContent='Sem confirmação. Confira o saldo antes de tentar de novo.'

@@ -127,3 +127,8 @@ dialog::backdrop{background:#040311cc}
 .preview.ranking #board{zoom:min(1,calc(100vh / 880px))}
 
 #previewDialog button{margin-left:8px}
+
+.official{display:inline-flex;align-items:center;gap:.22vw;flex:none}
+.official:empty{display:none}
+#broadcast .official img{width:1.4vw;height:1.4vw;object-fit:contain}
+#period,.signature{text-transform:none}
