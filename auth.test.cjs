@@ -256,3 +256,30 @@ test('Vínculo por moderador preserva escolhas e a migração não desfaz a corr
  assert.equal(data.picks['@novologin'].bad,2)
  assert.equal(data.log.at(-1).actor,'mod')
 })
+
+test('Administrador muda o nome exibido sem alterar login, badges ou pontos',async()=>{
+ const create=require('./public/game.js'),{mirror}=require('./lib/mirror.cjs')
+ const cache=new Map(),now=Date.now()
+ let raw
+ const game=create(()=>null,json=>raw=json,()=>0,true)
+ game.adjust('viewer',44,null,now)
+ game.identify('viewer',['vip/1'])
+ const call=async(role,action,body)=>{
+ const response=res()
+ await mirror({method:'POST',query:{action},body},response,{role},JSON.stringify,JSON.parse,cache)
+ return response
+ }
+ const share=()=>call('channel','mirror',{...game.snapshot(),editable:true})
+ await share()
+ const patch={month:game.snapshot().month,name:'viewer',expected:44,score:44,alias:'João da Live',wasAlias:''}
+ assert.equal((await call('admin','edit',{...patch,alias:'<img>'})).code,409)
+ assert.ok((await call('admin','edit',patch)).body.id)
+ const edit=(await share()).body.edit
+ game.editParticipant(edit,now,edit.actor)
+ const restored=create(()=>raw,()=>{},()=>0,true)
+ const p=restored.snapshot().players[0]
+ assert.deepEqual([p.name,p.alias,p.score,p.badges],['viewer','João da Live',44,['vip/1']])
+ assert.throws(()=>restored.editParticipant(patch,now,'mod'))
+ restored.editParticipant({...patch,wasAlias:p.alias,alias:''},now,'mod')
+ assert.equal(p.alias,undefined)
+})

@@ -45,7 +45,7 @@ function decoratePlayer(holder,p){
  }
  const initials=()=>{
  holder.classList.add('initials')
- holder.textContent=Array.from(p.name)[0]?.toUpperCase()||'·'
+ holder.textContent=Array.from(playerLabel(p))[0]?.toUpperCase()||'·'
  holder.title='Sem badge informada pela Twitch'
  }
  if(!entries.length&&!photo){initials();return}
@@ -90,7 +90,7 @@ function broadcast(s){
  div.className='slot'
  div.innerHTML='<small>'+(i+1)+'º</small><span class="official"></span><b></b><strong>'+fmtPoints(p.score)+' <em>pts</em></strong>'
  decoratePlayer(div.querySelector('.official'),p)
- div.querySelector('b').textContent=p.name
+ div.querySelector('b').textContent=playerLabel(p)
  return div
  }
  $('leaders').replaceChildren(...s.players.slice(0,3).map(card))

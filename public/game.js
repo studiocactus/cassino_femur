@@ -48,6 +48,8 @@ function mergePlayers(db,aliases=knownLogins){
  }
  return db
 }
+function validAlias(value){return typeof value==='string'&&/^[\p{L}\p{M}\d_ .·-]{1,32}$/u.test(value)&&!!value.trim()}
+function playerLabel(p){return validAlias(p.alias)?p.alias:p.name}
 function fmtPoints(n){return String(Math.ceil(n))}
 function createGame(read,write,r,live=false){
 const icons=[0,1,2,3,4].map(i=>"art/"+i+".png")
@@ -115,6 +117,7 @@ function editParticipant(change,now,actor){
  const other=db.players.find(x=>x!==p&&x.name.toLowerCase()===change.login)
  if((other?.score??null)!==(change.mergeScore??null))throw Error('O saldo de destino mudou. Confira os dados antes de unir contas.')
  }
+ if(change.alias!==undefined&&(!p||(change.alias!==''&&!validAlias(change.alias))||(p.alias||'')!==change.wasAlias))throw Error('Confira o nome atual e tente de novo.')
  const log=db.log??=[]
  if(score!=null&&score!==p?.score){
  if(p)p.score=score
@@ -136,6 +139,13 @@ function editParticipant(change,now,actor){
  const linked=findPlayer(change.login)
  linked.login=change.login;linked.twitchId=change.twitchId
  log.push({time:now,name:linked.name,type:'Login',source:'Vínculo de '+before,score:linked.score,actor,editId:id})
+ }
+ if(change.alias!==undefined){
+ const linked=change.login?findPlayer(change.login):p
+ const before=playerLabel(linked)
+ if(change.alias)linked.alias=change.alias
+ else delete linked.alias
+ log.push({time:now,name:linked.name,type:'Nome',source:before+' → '+playerLabel(linked),score:linked.score,actor,editId:id})
  }
  save()
 }
@@ -292,7 +302,7 @@ const e=db.queue[0]
 return {icons,players:db.players,history:db.history,month:db.month,pending:Math.max(0,db.queue.length-1),event:e&&{...e,age:now-e.start,value:e.total!=null?e.value:null}}
 }}
 }
-if(typeof module!=='undefined'){module.exports=createGame;module.exports.mergePlayers=mergePlayers}
+if(typeof module!=='undefined'){module.exports=createGame;module.exports.mergePlayers=mergePlayers;module.exports.validAlias=validAlias}
 
 
 

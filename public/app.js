@@ -69,7 +69,9 @@ function render(s){
  }))
  }
  }
- active=s.event
+ const names=new Map(s.players.map(p=>[p.name.toLowerCase(),playerLabel(p)]))
+ const display=e=>names.get(e.name.toLowerCase())||e.name
+ active=s.event&&{...s.event,name:display(s.event)}
  if(active)offset=performance.now()-active.age
  const key=JSON.stringify([s.month,s.players,s.history])
  if(live&&!obs)$('queue').textContent=!s.event?'Aguardando trinca':s.pending+' na fila'
@@ -80,12 +82,12 @@ function render(s){
  const avatar=()=>'<span class="identity"></span>'
  $('podium').innerHTML=[1,0,2].map(i=>{
  const p=s.players[i]
- return p?'<div class="place p'+i+'">'+avatar(p)+'<small>'+(i+1)+'º</small><b>'+p.name+'</b><strong>'+fmtPoints(p.score)+'</strong></div>':''
+ return p?'<div class="place p'+i+'">'+avatar(p)+'<small>'+(i+1)+'º</small><b>'+playerLabel(p)+'</b><strong>'+fmtPoints(p.score)+'</strong></div>':''
  }).join('')
- $('list').innerHTML=s.players.slice(3,obs?10:undefined).map((p,i)=>'<div class="rank">'+(i+4)+'º '+avatar(p)+'<b>'+p.name+'</b><strong>'+fmtPoints(p.score)+'</strong></div>').join('')
+ $('list').innerHTML=s.players.slice(3,obs?10:undefined).map((p,i)=>'<div class="rank">'+(i+4)+'º '+avatar(p)+'<b>'+playerLabel(p)+'</b><strong>'+fmtPoints(p.score)+'</strong></div>').join('')
  for(const tile of $('podium').children)decoratePlayer(tile.querySelector('.identity'),s.players[Number(tile.classList[1].slice(1))])
  Array.from($('list').children).forEach((row,i)=>decoratePlayer(row.querySelector('.identity'),s.players[i+3]))
- $('history').innerHTML=s.history.map(e=>'<div class="rank"><b>'+e.name+'</b>'+e.source+' · D'+e.sides+'<strong>+'+e.value+'</strong></div>').join('')||'Nenhuma rodada ainda.'
+ $('history').innerHTML=s.history.map(e=>'<div class="rank"><b>'+display(e)+'</b>'+e.source+' · D'+e.sides+'<strong>+'+e.value+'</strong></div>').join('')||'Nenhuma rodada ainda.'
  if(!s.players.length)$('list').textContent='Aguardando o primeiro jackpot'
 }
 async function poll(){

@@ -34,7 +34,7 @@ function validate(data,month){
  const validName=n=>typeof n==='string'&&/^[\p{L}\d_ .·-]{1,32}$/u.test(n)&&n.trim()
  const validScore=n=>typeof n==="number"&&Number.isFinite(n)&&n>=0&&n<1e12
  if(data.month!==month)throw Error('Escolha o JSON do mês atual.')
- if(!Array.isArray(data.players)||!data.players.every(p=>validName(p.name)&&validScore(p.score)&&Number.isInteger(p.icon)&&p.icon>=0&&p.icon<=4)||
+ if(!Array.isArray(data.players)||!data.players.every(p=>validName(p.name)&&(!p.alias||validAlias(p.alias))&&validScore(p.score)&&Number.isInteger(p.icon)&&p.icon>=0&&p.icon<=4)||
  new Set(data.players.map(p=>p.name.toLowerCase())).size!==data.players.length||
  !Array.isArray(data.history)||!data.history.every(e=>validName(e.name)&&Number.isInteger(e.sides)&&Number.isInteger(e.value)&&validScore(e.value)&&typeof e.source==='string'&&!/[<>]/.test(e.source))||
  !Array.isArray(data.queue)||data.queue.length||
@@ -141,14 +141,21 @@ function adjust(name,current){
  })
 }
 let pendingEdit=null
-function editPlayer(p,pick){
+function editPlayer(p,pick,rename=false){
  const remote=staff()
  const dialog=document.createElement('dialog')
  dialog.id='participantEditor'
- dialog.innerHTML='<form><h2></h2><label>Login Twitch<input name="login" maxlength="25" placeholder="@login"></label><label>Pontos<input name="score" type="number" min="0" step="any" max="1000000000"></label><label>Sorte<input name="luck" type="number" min="1" max="20"></label><label>Azar<input name="bad" type="number" min="1" max="20"></label><p role="status"></p><div class="row"><button type="button">Cancelar</button><button type="submit">Salvar</button></div></form>'
+ dialog.innerHTML='<form><h2></h2><label>Nome exibido<input name="alias" maxlength="32" placeholder="Nome na live"></label><label>Login Twitch<input name="login" maxlength="25" placeholder="@login"></label><label>Pontos<input name="score" type="number" min="0" step="any" max="1000000000"></label><label>Sorte<input name="luck" type="number" min="1" max="20"></label><label>Azar<input name="bad" type="number" min="1" max="20"></label><p role="status"></p><div class="row"><button type="button">Cancelar</button><button type="submit">Salvar</button></div></form>'
  const form=dialog.firstChild,fields=form.elements,msg=form.querySelector('p'),month=latest.month
- form.querySelector('h2').textContent=p.name
- fields.login.parentElement.hidden=account?.role==='admin'||p.score==null
+ form.querySelector('h2').textContent=rename?'Alterar nome':p.name
+ fields.alias.parentElement.hidden=!rename
+ fields.alias.value=p.alias||p.name
+ fields.alias.onfocus=()=>fields.alias.select()
+ if(rename){
+ for(const k of ['score','luck','bad'])fields[k].parentElement.hidden=true
+ form.querySelector('[type=submit]').textContent='Salvar nome'
+ }
+ fields.login.parentElement.hidden=!rename||account?.role==='admin'||p.score==null
  const currentLogin=p.login||(/^\w{1,25}$/.test(p.name)?p.name.toLowerCase():'')
  fields.login.value=currentLogin
  const suggestions=document.createElement('datalist')
@@ -165,6 +172,7 @@ function editPlayer(p,pick){
  fields.bad.value=pick.bad??''
  fields.luck.disabled=fields.bad.disabled=account?.role==='admin'
  msg.textContent=remote?'A alteração será confirmada pelo painel do Femo0.':'Use números diferentes. Deixe em branco para limpar uma escolha. Pontos fracionados arredondam para cima.'
+ if(rename)msg.textContent='Conta atual · '+p.name+'. Apague o nome exibido para voltar a usar o login.'+(fields.login.parentElement.hidden?'':' Altere o login apenas para corrigir a conta que recebe os pontos.')
  form.querySelector('button').onclick=()=>dialog.close()
  dialog.onclose=()=>dialog.remove()
  form.onsubmit=async event=>{
@@ -175,8 +183,13 @@ function editPlayer(p,pick){
  const numbers=account?.role!=='admin'&&(luck!==wasLuck||bad!==wasBad)
  if(numbers&&luck!=null&&luck===bad){msg.textContent='Sorte e azar precisam ser diferentes.';return}
  const login=fields.login.parentElement.hidden?'':fields.login.value.trim().toLowerCase().replace(/^@/,'')
- if(score===p.score&&!numbers&&(!login||login===currentLogin))return dialog.close()
+ const label=fields.alias.value.trim()
+ const alias=label===p.name||label===login?'':label
+ const renamed=rename&&alias!==(p.alias||'')
+ if(renamed&&alias&&!validAlias(alias)){msg.textContent='Use até 32 caracteres entre letras, números, espaços, ponto, hífen e sublinhado.';return}
+ if(score===p.score&&!numbers&&!renamed&&(!login||login===currentLogin))return dialog.close()
  const change={name:p.name,month,expected:p.score,score,numbers,luck,bad,wasLuck,wasBad}
+ if(renamed)Object.assign(change,{alias,wasAlias:p.alias||''})
  const submit=form.querySelector('[type=submit]')
  submit.disabled=true
  try{
@@ -213,11 +226,12 @@ function people(){
  const rows=[...latest.players]
  const registered=new Set(rows.map(p=>'@'+p.name.toLowerCase()))
  for(const key of Object.keys(latest.picks||{}))if(!registered.has(key)&&key.startsWith('@'))rows.push({name:key.slice(1),score:null})
- $('people').replaceChildren(...rows.filter(p=>p.name.toLowerCase().includes(query)).map(p=>{
+ $('people').replaceChildren(...rows.filter(p=>[p.name,p.alias||''].some(n=>n.toLowerCase().includes(query))).map(p=>{
  const row=document.createElement('div')
  row.className='rank'
  row.innerHTML='<b></b><strong></strong><button>Editar</button>'
- row.firstChild.textContent=p.name
+ row.firstChild.textContent=p.alias||p.name
+ if(p.alias){const login=document.createElement('span');login.className='loginHint';login.textContent=p.name;row.firstChild.append(login)}
  const pick=latest.picks?.['@'+p.name.toLowerCase()]||{}
  const numbers=document.createElement('span')
  numbers.className='numbers'
@@ -228,6 +242,14 @@ function people(){
  row.firstChild.after(numbers)
  row.lastChild.onclick=()=>editPlayer(p,pick)
  row.lastChild.disabled=staff()&&(p.score==null&&account.role==='admin'||!latest.editable)
+ if(p.score!=null){
+ const button=document.createElement('button')
+ button.className='rename'
+ button.textContent='Alterar nome'
+ button.disabled=row.lastChild.disabled
+ button.onclick=()=>editPlayer(p,pick,true)
+ row.lastChild.before(button)
+ }
  return row
  }))
  if(!$('people').childElementCount)$('people').textContent=query?'Nenhum resultado.':'Aguardando o primeiro participante.'

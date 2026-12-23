@@ -149,3 +149,9 @@ dialog::backdrop{background:#040311cc}
 .place .identity img:not(:first-child){position:absolute;width:38%;height:38%;right:-7%;bottom:0;box-shadow:0 1px 4px #140c2e}
 .place .identity img:nth-child(3){left:-7%}
 #list .identity img{width:28px;height:28px}
+
+#people .rename{color:#dfd2ff;background:#372659;border-color:#674a97}
+#people .loginHint{display:block;font-size:12px;font-weight:500;color:#bdb4dc}
+#participantEditor input[name=alias]{width:min(220px,55vw)}
+#people .rank{gap:8px}
+#people button{white-space:nowrap}
