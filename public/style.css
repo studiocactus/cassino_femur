@@ -141,7 +141,7 @@ dialog::backdrop{background:#040311cc}
 .twitchPhoto,.initials{border-radius:50%}
 .initials{background:#332657;color:#dfd3ff;font-size:14px;font-weight:800}
 .official.initials{width:1.5vw;height:1.5vw;font-size:1vw}
-.place .identity{width:66%;aspect-ratio:1;height:auto;margin:-33% auto 9px;position:relative;filter:drop-shadow(0 3px 4px #0c072580)}
+.place .identity{display:flex;width:66%;aspect-ratio:1;height:auto;margin:-33% auto 9px;position:relative;filter:drop-shadow(0 3px 4px #0c072580)}
 .place .initials{font-size:24px}
 .place .twitchBadge{border-radius:14%;image-rendering:auto}
 .place .twitchPhoto,.place .initials{border:2px solid #bcadff}
