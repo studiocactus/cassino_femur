@@ -288,9 +288,9 @@ function renderAdmin(s){
  adminKey=key
  $('saved').textContent=local||owner?'Local · '+s.month:latest.editable?'Equipe · '+s.month:'Somente leitura'
  const log=latest.log||[],rolls=log.filter(e=>e.type==='Dado')
- $('stats').replaceChildren(...[[s.players.length,'Participantes'],[s.players.reduce((n,p)=>n+p.score,0),'Pontos atuais'],[rolls.length,'Rodadas'],[log.filter(e=>e.type==='Ajuste').length,'Ajustes']].map(([n,label])=>{
+ $('stats').replaceChildren(...[[s.players.length,'Participantes'],[s.players.reduce((n,p)=>n+p.score,0),'Pontos atuais'],[rolls.length,'Rodadas'],[log.filter(e=>e.type==='Ajuste').length,'Ajustes']].map(([n,label],index)=>{
  const item=document.createElement('div')
- item.innerHTML='<strong>'+fmtPoints(n)+'</strong>'+label
+ item.innerHTML=uiIcon(['participantes','points','rolls','edits'][index])+'<strong>'+Math.ceil(n).toLocaleString('pt-BR')+'</strong>'+label
  return item
  }))
  $('moves').replaceChildren(...log.slice().reverse().map(x=>{
@@ -336,13 +336,36 @@ function rankingSync(at,label,warning=false){
  stamp.textContent=label+(at?' · '+new Date(at).toLocaleTimeString('pt-BR',{timeZone:'America/Sao_Paulo'}):'')
  stamp.classList.toggle('warning',warning)
 }
+function uiIcon(key){
+ const paths={
+ inicio:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
+ participantes:'M16 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2 M9 3a4 4 0 1 0 0 8 4 4 0 1 0 0-8 M16 4a4 4 0 0 1 0 7 M18 14q4 1 4 6',
+ overlays:'M12 2 2 7l10 5 10-5z M2 12l10 5 10-5 M2 17l10 5 10-5',
+ livePix:'M12 2 2 12l10 10 10-10z M6 8h2l4 4 4-4h2 M6 16h2l4-4 4 4h2',
+ points:'M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z',
+ rolls:'M2 12h5l3-9 4 18 3-9h5',
+ edits:'M4 20l4-1L21 6l-4-4L4 15z M14 5l4 4',
+ eye:'M2 12Q12 -4 22 12Q12 28 2 12Z M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+ copy:'M8 8h13v13H8z M4 16H3V3h13v1',
+ air:'M6 5a10 10 0 0 0 0 14 M18 5a10 10 0 0 1 0 14 M9 8a5 5 0 0 0 0 8 M15 8a5 5 0 0 1 0 8 M13 12a1 1 0 1 1-2 0 1 1 0 1 1 2 0',
+ stop:'M5 5h14v14H5z'
+ }
+ return '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="'+paths[key]+'"/></svg>'
+}
 function dashboard(){
  if(obs||!live)return
+ document.body.classList.add('studio')
+ const intro=document.createElement('div')
+ intro.id='pageIntro'
+ intro.innerHTML='<div><h1></h1><p></p></div><div id="signals"></div>'
+ document.querySelector('main').before(intro)
+ const descriptions={inicio:'Acompanhe o chat e as últimas rodadas do canal.',participantes:'Gerencie saldos, apelidos e números de sorte e azar.',overlays:'Controle o que aparece na transmissão do Femo0.',livePix:'Conecte a conta do canal e confira as contribuições.'}
  const stamp=document.createElement('span')
  stamp.id='rankingSync'
  stamp.title='Última sincronização do ranking · horário de Brasília'
  stamp.textContent='Sincronizando…'
- document.querySelector('aside .heading').append(stamp)
+ $('signals').append(stamp)
+ if($('alertHealth'))$('signals').append($('alertHealth'))
  const section=document.querySelector('main section')
  const nav=document.createElement('nav')
  nav.id='dashboardNav'
@@ -356,10 +379,20 @@ function dashboard(){
  ['livePix','LivePix',[$('livePix')]]
  ].filter(([, ,nodes])=>nodes[0])
  $('admin').querySelector('h2').textContent='Participantes e saldos'
- section.prepend($('stats'),nav)
+ section.prepend($('stats'))
+ $('status').before(nav)
+ if(hosted){
+ const role=document.createElement('span')
+ role.id='roleLabel'
+ role.textContent=({admin:'Administrador',moderator:'Moderador',channel:'Streamer'})[account.role]
+ $('profileName').after(role)
+ }
  rounds.after(...(feed?[feed]:[]))
  function select(){
  const active=groups.find(([key])=>location.hash==='#'+key)||groups[0]
+ document.body.dataset.page=active[0]
+ intro.querySelector('h1').textContent=active[1]
+ intro.querySelector('p').textContent=descriptions[active[0]]
  groups.forEach((group,i)=>{
  nav.children[i].setAttribute('aria-current',group===active?'page':'false')
  for(const node of group[2])if(node)node.hidden=group!==active
@@ -369,7 +402,7 @@ function dashboard(){
  for(const [key,title] of groups){
  const link=document.createElement('a')
  link.href='#'+key
- link.textContent=title
+ link.innerHTML=uiIcon(key)+title
  link.onclick=e=>{
  e.preventDefault()
  history.pushState(null,'',link.href)
@@ -494,7 +527,7 @@ function startSharing(){
  const data={...timing(),test:overlayTest,editable:true,ack,picks:latest.picks,log:latest.log||[],activity:activityFeed,month:latest.month,players:latest.players,history:latest.history,pending:Math.max(0,latest.queue.length-1),connected:!!channel?.connected,event:e&&{...e,value:e.total==null?null:e.value}}
  const key=JSON.stringify(data)
  if(key===previousKey&&Date.now()-last<5000)return
- const r=await fetch('/api/auth?action=mirror',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,test:data.test&&{...data.test,age:Date.now()-data.test.start},event:e&&{...data.event,age:Date.now()-e.start}}),signal:AbortSignal.timeout(8000)})
+ const r=await fetch('/api/auth?action=mirror',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,sentAt:Date.now(),test:data.test&&{...data.test,age:Date.now()-data.test.start},event:e&&{...data.event,age:Date.now()-e.start}}),signal:AbortSignal.timeout(8000)})
  if(r.status===401)return location.replace('/?erro=sessao')
  if(!r.ok)throw Error()
  previousKey=key;last=Date.now()
@@ -545,7 +578,10 @@ function watchPanel(){
  if(offline||!saved||now-data.at>45000){data.event=null;data.pending=0;data.editable=false}
  if(obs){
  if(data.test)data.test={...data.test,age:now-data.test.start}
- render({...data,cue:offline?null:data.cue,cueNow:now,history:[]});return
+ const frame={...data,cue:stale?null:data.cue,cueNow:now,history:[]}
+ render(remoteFrame(frame))
+ sourceAck=frame.cue&&(!frame.event||frame.cue.target==='stop')?frame.cue.start:0
+ return
  }
  latest=data
  render(data)
@@ -579,11 +615,11 @@ function watchPanel(){
  loading=true
  clearTimeout(refreshTimer)
  try{
- const r=await fetch('/api/auth?action='+(overlayAccess?'overlay':'mirror')+(obs==='resumo'?'&source=resumo':''),{headers:overlayAccess?{'X-Overlay':overlayAccess}:{},cache:'no-store',signal:AbortSignal.timeout(8000)})
+ const query=overlayAccess?'overlay&version=2&source='+encodeURIComponent(obs)+'&ack='+sourceAck+'&shown='+(delivery?.last||0):'mirror'
+ const r=await fetch('/api/auth?action='+query,{headers:overlayAccess?{'X-Overlay':overlayAccess}:{},cache:'no-store',signal:AbortSignal.timeout(8000)})
  if(r.status===401&&!obs)return location.replace('/?erro=sessao')
  if(!r.ok)throw Error()
  const {data,now,desk}=await r.json()
- if(!obs)showDesk(desk)
  if(data&&obs==='resumo')data.cueNow=now
  if(data&&(!lastSeen||data.at>=lastSeen.at))lastSeen=data
  if(!obs&&pendingEdit){
@@ -596,6 +632,7 @@ function watchPanel(){
  }
  }
  display(lastSeen,now,!data&&!!lastSeen)
+ if(!obs)showDesk(desk)
  }catch{display(lastSeen,Date.now(),true)}
  finally{
  loading=false
@@ -611,7 +648,7 @@ const overlayAccess=new URLSearchParams(location.hash.slice(1)).get('fonte')
 function timing(){
  return {interval:60*(+localStorage.getItem('cass.minutes')||5),duration:+localStorage.getItem('cass.duration')||8}
 }
-const programNames={resumo:'Top 3',geral:'Classificação geral',ranking:'Ranking lateral'}
+const programNames={resumo:'Top 3',geral:'Classificação geral',ranking:'Ranking lateral',alerta:'Reexibir último dado'}
 let deskTime=0,deskTimer
 function showDesk(state){
  if(!$('deskState')||!state||state.now<deskTime)return
@@ -619,40 +656,121 @@ function showDesk(state){
  clearTimeout(deskTimer)
  const cue=state.cue
  const label=$('deskState')
- label.textContent=!state.ready?'Fonte sem sinal':!cue?'Fonte conectada':
+ const online=state.online||[]
+ const health=$('alertHealth')
+ const roll=latest?.history?.[0]
+ if(health){
+ health.textContent=!online.includes('alerta')?'Dado sem sinal':!roll?'Dado conectado':
+ state.shown===roll.start?'Dado · resultado exibido na fonte':Date.now()-roll.start<18000?'Dado · aguardando exibição':'Dado · última exibição sem confirmação'
+ health.classList.toggle('warning',!online.includes('alerta')||!!roll&&state.shown!==roll.start&&Date.now()-roll.start>=18000)
+ }
+ const status=$('rollDelivery')
+ if(status){
+ const confirmed=roll&&state.shown===roll.start
+ const waiting=roll&&online.includes('alerta')&&Date.now()-roll.start<18000
+ status.dataset.confirmed=String(!!confirmed)
+ status.textContent=roll?'Último dado · '+roll.name+' · +'+roll.value+' · '+(confirmed?'Exibido na fonte':waiting?'Aguardando a fonte':'Sem confirmação de exibição'):'Nenhuma rodada registrada.'
+ }
+ for(const b of $('sources').querySelectorAll('button[data-target]')){
+ const name=b.dataset.target
+ if(name==='stop')continue
+ const direct=online.includes(name),via=name!=='alerta'&&online.includes('resumo')
+ b.dataset.online=direct||via?'yes':'no'
+ const badge=$('signal-'+name)
+ if(badge){badge.textContent=direct?'Conectada':via?'Via Top 3':'Sem sinal';badge.dataset.ok=String(direct||via)}
+ }
+ label.textContent=!state.ready?(online.includes('legacy')?'Fonte antiga · atualize no OBS':'Nenhuma fonte identificada'):!cue?'Controle conectado':
  state.received!==cue.start?'Aguardando a fonte…':cue.target==='stop'?'Saída recebida':
  'Fonte recebeu · '+programNames[cue.target]+' · '+Math.max(0,Math.ceil((cue.until-state.now)/1000))+' s'
  label.classList.toggle('offline',!state.ready)
- deskTimer=setTimeout(()=>{label.textContent='Sem atualização da fonte';label.classList.add('offline')},15000)
+ deskTimer=setTimeout(()=>{
+ label.textContent='Sem atualização da fonte';label.classList.add('offline')
+ if(health){health.textContent='Dado · sem atualização';health.classList.add('warning')}
+ },15000)
 }
 function setupDesk(){
  const box=document.createElement('div')
  box.id='desk'
- box.innerHTML='<div class="heading"><h2>Controle ao vivo</h2><span id="deskState">Consultando fonte…</span></div><p>Use a fonte Top 3 periódico em 1920 × 1080. Atualize essa fonte uma vez no OBS. Os botões abaixo exibem o placar real.</p><div class="row"><label>Exibir por <select id="cueTime"><option>8</option><option selected>15</option><option>30</option><option>60</option></select> s</label></div><p id="cueNote" role="status"></p>'
+ box.innerHTML='<div class="heading"><h2>Controle ao vivo</h2><span id="deskState">Consultando fontes…</span></div><p>Use o link privado de cada fonte no OBS. O Top 3 também pode mostrar os outros rankings. A repetição do dado dura 8,5 s e não soma pontos.</p><div class="row"><label>Exibir por <select id="cueTime"><option>8</option><option selected>15</option><option>30</option><option>60</option></select> s</label></div><p id="cueNote" role="status"></p>'
  $('sources').prepend(box)
+ const health=document.createElement('span')
+ health.id='alertHealth'
+ health.textContent='Verificando dado…'
+ document.querySelector('aside .heading').append(health)
  const row=box.querySelector('.row')
+ box.querySelector('h2').textContent='Transmissão'
+ box.querySelector('p').remove()
+ const senders=document.createElement('div')
+ senders.id='senders';senders.hidden=true;box.append(senders)
+ const rollInfo=document.createElement('div')
+ rollInfo.id='rollDelivery'
+ box.append(rollInfo)
  for(const [target,title] of Object.entries({...programNames,stop:'Retirar da tela'})){
  const button=document.createElement('button')
- button.textContent=title
+ button.innerHTML=uiIcon(target==='stop'?'stop':'air')+(target==='stop'?title:target==='alerta'?'Reexibir último dado':'Exibir na live')
  button.dataset.target=target
  button.onclick=async()=>{
  const duration=Number($('cueTime').value)
  const note=$('cueNote')
- if(target!=='stop'&&!confirm('Exibir '+title+' na live por '+duration+' segundos com a classificação real?'))return
- row.querySelectorAll('button').forEach(b=>b.disabled=true)
+ const roll=latest?.history?.[0]
+ if(target==='alerta'&&!roll){note.textContent='Nenhuma rodada disponível para reprise.';return}
+ if(target!=='stop'&&!confirm(target==='alerta'?'Reexibir '+roll.name+' (+'+roll.value+') na live sem somar pontos?':'Exibir '+title+' na live por '+duration+' segundos com a classificação real?'))return
+ $('sources').querySelectorAll('button[data-target]').forEach(b=>b.disabled=true)
  note.textContent='Enviando…'
  try{
- const r=await fetch('/api/auth?action=direct',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({target,duration}),signal:AbortSignal.timeout(8000)})
+ const r=await fetch('/api/auth?action=direct',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({target,duration,expectedRoll:target==='alerta'?roll.start:undefined}),signal:AbortSignal.timeout(8000)})
  const data=await r.json()
  if(!r.ok)throw Error(data.error||'Verifique seu acesso e a conexão do canal.')
  deskTime=data.now
  $('deskState').textContent='Aguardando a fonte…'
- note.textContent=target==='stop'?'Saída solicitada. O ciclo automático será mantido.':title+' solicitado por '+duration+' s. Confira a cena ativa.'
+ note.textContent=target==='stop'?'Saída solicitada. O ciclo automático será mantido.':title+' solicitado por '+(target==='alerta'?'8,5':duration)+' s. Confira a cena ativa.'
  }catch(err){note.textContent=err.message}
- finally{row.querySelectorAll('button').forEach(b=>b.disabled=false)}
+ finally{$('sources').querySelectorAll('button[data-target]').forEach(b=>b.disabled=false)}
  }
- row.append(button)
+ ;(target==='stop'?row:senders).append(button)
  }
+}
+function sourceArt(id){
+ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
+ svg.setAttribute('viewBox','0 0 280 148')
+ svg.setAttribute('aria-hidden','true')
+ const bar=(x,y,w,h=5,c='currentColor')=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+Math.min(h/2,6)+'" fill="'+c+'"/>'
+ const circle=(x,y,r)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="currentColor"/>'
+ const rows=(x,y,n,w)=>Array.from({length:n},(_,i)=>bar(x,y+i*12,w,9,'#ffffff15')+bar(x+6,y+3+i*12,18+i%3*5,3,'#eeeaff')+bar(x+w-13,y+3+i*12,8,3)).join('')
+ const podium=[2,1,3].map((n,i)=>{
+ const x=80+i*40,y=n===1?38:49
+ return bar(x,y,36,80-y,'#ffffff19')+circle(x+18,y,8)+'<text x="'+(x+18)+'" y="'+(y+22)+'" fill="#fff" font-size="12" font-weight="800" text-anchor="middle">'+n+'</text>'
+ }).join('')
+ svg.innerHTML='<g fill="none" stroke="currentColor" opacity=".4"><path d="M27 39V24H42 M238 24H253V39 M27 109V124H42 M238 124H253V109"/><path stroke-dasharray="2 5" opacity=".4" d="M27 74H253 M140 24V124"/></g>'+
+ ({geral:bar(70,21,140,106, '#18172f')+podium+rows(80,86,3,57)+rows(142,86,3,54),
+ resumo:bar(41,78,198,37,'#14182b')+bar(48,114,184,2)+[0,1,2].map(i=>circle(61+i*64,96,10)+bar(76+i*64,90,32,4,'#fff')+bar(76+i*64,99,17,5)).join('')+'<path d="M110 38l15 11 15-23 15 23 15-11-7 25h-46z M117 68h46" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/>',
+ ranking:bar(105,13,70,122,'#18152d')+'<g transform="translate(70 10) scale(.5)">'+podium+'</g>'+rows(110,55,6,60),
+ alerta:bar(46,74,188,36,'#1a152d')+bar(115,84,58,5,'#fff')+bar(115,95,30,4)+bar(204,86,18,10)})[id]
+ return svg
+}
+function sourceWorkspace(previewOnly){
+ const root=$('sources'),tabs=document.createElement('div')
+ tabs.id='sourceTabs'
+ const options=[]
+ if($('desk'))options.push(['live','Ao vivo','air'])
+ if(!previewOnly&&live&&(local||account?.overlay))options.push(['obs','Links do OBS','copy'])
+ options.push(['test','Testes','eye'])
+ for(const [key,title,icon] of options){
+ const button=document.createElement('button')
+ button.innerHTML=uiIcon(icon)+title
+ button.onclick=()=>{
+ root.dataset.mode=key
+ for(const b of tabs.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b===button))
+ $('linkNote').textContent=key==='obs'?'No OBS, adicione uma fonte de navegador para cada link. Mantenha os links privados.':key==='live'?'Confirme o envio para exibir dados reais. O sinal indica conexão com a fonte, não a visibilidade da cena.':'A prévia usa dados de exemplo. Testar no OBS envia uma simulação à transmissão.'
+ }
+ tabs.append(button)
+ }
+ root.prepend(tabs)
+ tabs.firstChild.click()
+ const help=document.createElement('details')
+ help.id='sourceHelp'
+ help.innerHTML='<summary>Como conectar as fontes</summary><p>O streamer copia os links privados na aba Links do OBS. Para cada overlay, crie uma fonte de navegador com as dimensões indicadas e mantenha o ícone do olho ativado na cena. Desmarque a opção de desligar a fonte quando ela não estiver visível.</p><p>Use “Sob comando” para iniciar a classificação transparente. “Sempre visível” é para cenas dedicadas. Se aparecer “Sem sinal”, confira o endereço e atualize o cache da fonte. Um link de teste exibe exemplos.</p>'
+ root.append(help)
 }
 function setupSources(previewOnly=false){
  $('sources').hidden=false
@@ -709,6 +827,7 @@ function setupSources(previewOnly=false){
  }
  function update(){
  const links=$('links')
+ if($('senders'))for(const b of links.querySelectorAll('button[data-target]'))$('senders').append(b)
  links.replaceChildren()
  for(const [id,label] of [['geral','Classificação geral'],['resumo','Top 3 periódico'],['alerta','Dado e resultado'],['ranking','Ranking lateral']]){
  const url=new URL(location.pathname,location.href)
@@ -720,13 +839,14 @@ function setupSources(previewOnly=false){
  }
  if(remote)url.hash='fonte='+account.overlay
  const line=document.createElement('div'),a=document.createElement('a'),button=document.createElement('button')
- a.href=url.href;a.target='_blank';a.rel='noopener noreferrer';a.textContent=label+' ↗'
+ a.href='#';a.textContent=label
  const testURL=()=>{
  const u=new URL(location.pathname,location.href)
  u.search=new URLSearchParams({obs:id,previa:'1',duracao:timing().duration,dado:$('sampleDie').value})
  return u.href
  }
- button.textContent='Copiar link'
+ button.innerHTML=uiIcon('copy')+'Copiar link do OBS'
+ button.className='obsCopy'
  button.hidden=previewOnly
  button.onclick=()=>copy(url.href,'Link da fonte copiado · '+label)
  const sample=document.createElement('button')
@@ -754,7 +874,8 @@ function setupSources(previewOnly=false){
  }
  }
  const preview=document.createElement('button')
- preview.textContent='Simular'
+ preview.innerHTML=uiIcon('eye')+'Prévia'
+ preview.className='previewSource'
  if(previewOnly)a.href=testURL()
  a.onclick=e=>{e.preventDefault();preview.click()}
  preview.onclick=()=>{
@@ -783,8 +904,44 @@ function setupSources(previewOnly=false){
  }
  const actions=document.createElement('div')
  actions.className='sourceActions'
+ sample.className=trigger.className='testOnly'
+ sample.textContent='Copiar prévia'
  actions.append(preview,sample,trigger)
- line.append(a,button,actions);links.append(line)
+ const liveButton=$('senders')?.querySelector('[data-target="'+id+'"]')
+ if(liveButton)actions.append(liveButton)
+ actions.append(button)
+ if(remote&&['geral','ranking'].includes(id)){
+ const controlled=document.createElement('select')
+ controlled.className='obsCopy'
+ controlled.setAttribute('aria-label','Exibição de '+label)
+ controlled.innerHTML='<option value="1">Sob comando</option><option value="0">Sempre visível</option>'
+ button.onclick=()=>{
+ const u=new URL(url.href)
+ if(controlled.value==='1')u.searchParams.set('controle','1')
+ copy(u.href,label+' · '+controlled.selectedOptions[0].textContent+' · link copiado.')
+ }
+ actions.prepend(controlled)
+ }
+ line.dataset.source=id
+ const art=document.createElement('button')
+ art.className='sourceArt'
+ art.setAttribute('aria-label','Prévia de '+label)
+ art.onclick=preview.onclick
+ art.append(sourceArt(id))
+ if(id==='alerta'){
+ const canvas=document.createElement('canvas')
+ canvas.width=canvas.height=640
+ art.append(canvas)
+ drawDie(canvas,20,20,0)
+ }
+ const description=document.createElement('p')
+ description.textContent=({geral:'Pódio e lista paginada',resumo:'Faixa inferior periódica',ranking:'Dez primeiros colocados',alerta:'Rodada automática e reprise'})[id]
+ const size=document.createElement('span')
+ size.className='dimensions'
+ size.textContent=id==='ranking'?'460 × 900':'1920 × 1080'
+ const signal=document.createElement('span')
+ signal.className='sourceSignal';signal.id='signal-'+id;signal.textContent='Consultando'
+ line.append(art,size,signal,a,description,actions);links.append(line)
  }
  }
  for(const id of ['minutes','duration'])$(id).onchange=()=>{
@@ -795,6 +952,7 @@ function setupSources(previewOnly=false){
  note.textContent=remote?'Salvo. O Top 3 recebe o novo tempo automaticamente.':'Salvo. Copie novamente o link do Top 3 para o OBS.'
  }
  update()
+ sourceWorkspace(previewOnly)
 }
 
 function setupPix(){

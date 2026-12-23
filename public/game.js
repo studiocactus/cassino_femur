@@ -341,7 +341,48 @@ const e=db.queue[0]
 return {icons,players:db.players,history:db.history,month:db.month,pending:Math.max(0,db.queue.length-1),event:e&&{...e,age:now-e.start,value:e.total!=null?e.value:null}}
 }}
 }
-if(typeof module!=='undefined'){module.exports=createGame;module.exports.mergePlayers=mergePlayers;module.exports.validAlias=validAlias;module.exports.pixDie=pixDie}
+// A fonte controla apenas o tempo de exibição. Nunca executa jogadas.
+function alertQueue(storage,key){
+ let done=[],queue=[],elapsed=0,lastTime=null,painted=0
+ try{done=JSON.parse(storage.getItem(key)||'[]').filter(Number.isSafeInteger).slice(-60)}catch{}
+ function receive(events,now){
+ for(const e of events){
+ if(!e)continue
+ const id=e.rollId||e.start
+ if(!Number.isSafeInteger(id)||id>now+2000||now-id>300000||done.includes(id))continue
+ const item=queue.find(x=>x.rollId===id)
+ if(item){
+ if(e.value&&!item.value)Object.assign(item,e,{rollId:id})
+ continue
+ }
+ if(queue.length<30)queue.push({...e,rollId:id})
+ }
+ }
+ function next(){
+ queue.shift();elapsed=painted=0;lastTime=null
+ }
+ function frame(time){
+ const e=queue[0]
+ if(!e)return
+ // Ignore long gaps when the browser source is suspended.
+ elapsed+=lastTime===null?0:Math.min(250,Math.max(0,time-lastTime))
+ lastTime=time
+ if(elapsed>=8500){
+ if(!e.value||done.includes(e.rollId)){next();return frame(time)}
+ elapsed=3500;painted=0
+ }
+ return {...e,age:elapsed,value:elapsed<3500?null:e.value}
+ }
+ function paint(id){
+ if(!id||queue[0]?.rollId!==id||!queue[0].value||elapsed<3500||done.includes(id))return
+ if(!painted){painted=elapsed;return}
+ if(elapsed-painted<1200)return
+ done=[...done,id].slice(-60)
+ try{storage.setItem(key,JSON.stringify(done))}catch{}
+ }
+ return {receive,frame,paint,get last(){return done.at(-1)||0},get pending(){return queue.length}}
+}
+if(typeof module!=='undefined'){module.exports=createGame;module.exports.mergePlayers=mergePlayers;module.exports.validAlias=validAlias;module.exports.pixDie=pixDie;module.exports.alertQueue=alertQueue}
 
 
 

@@ -79,6 +79,14 @@ Copiar link é o endereço de produção. No painel principal do canal ou no ser
 
 ## Controle de classificação ao vivo
 
+### Instalação e diagnóstico
+
+1. No perfil do canal, abra Overlays → Links do OBS. Copie o link privado de cada fonte. Para rankings que devem iniciar transparentes, selecione Sob comando. Use Sempre visível em cenas dedicadas. Os administradores e moderadores têm os controles de transmissão e as prévias, sem acesso aos links privados.
+2. No OBS, use uma fonte de navegador por link, com a resolução indicada no cartão. Para o dado, use Dado e resultado em 1920 × 1080 na cena do jogo, acima da captura e com o olho ativado. Atualize o cache depois de instalar a versão. Evite que o OBS descarregue a fonte enquanto ela estiver oculta.
+3. Confira o sinal individual em Ao vivo. Uma fonte antiga deve ser recarregada. Sem sinal pode indicar link incorreto, fonte inativa ou falha de conexão. Uma prévia não se identifica como fonte da live.
+4. A fonte do dado consulta até 30 resultados dos últimos cinco minutos e mantém uma lista local das exibições concluídas. Limpar os dados do navegador da fonte pode causar reprises nesse período. Uma reprise não altera a classificação. A confirmação indica que o resultado foi desenhado na fonte, sem comprovar que a cena foi transmitida.
+5. O painel principal do canal deve permanecer aberto e conectado. A recuperação depende de uma rodada já registrada. Não cobre eventos perdidos enquanto o painel não recebeu o chat.
+
 Na Vercel, o canal copia em Overlays o link privado de Top 3 periódico para uma fonte de navegador de 1920 × 1080. Atualize a fonte no OBS uma vez após instalar esta versão. Mantenha o painel principal conectado e a fonte visível na cena. O link de prévia usa dados de exemplo.
 
 Em Overlays → Controle ao vivo, canal, administrador e moderação podem selecionar 8, 15, 30 ou 60 segundos e confirmar Top 3, Classificação geral ou Ranking lateral. Retirar da tela encerra a exibição manual. O ciclo periódico continua depois. A fonte sinaliza o recebimento do comando, sem confirmar se o OBS está transmitindo a cena. Durante uma rodada a exibição manual fica oculta. Não há mudança nos pontos.

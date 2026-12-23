@@ -41,7 +41,17 @@ for(const n of [4,6,8,10,12,20]){
  btn.textContent='R$ '+n;btn.onclick=()=>play('LivePix',n);$('pix').append(btn)
 }
 let previous='',active,offset
+const delivery=obs==='alerta'&&live&&!new URLSearchParams(location.search).has('previa')?
+ alertQueue({getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v)},'femo0.alerts.v1'):null
 function render(s){
+ if(delivery&&!s.simulation){
+ const list=s.recent||[...(s.history||[])].reverse()
+ const names=new Map(s.players.map(p=>[p.name.toLowerCase(),playerLabel(p)]))
+ const items=s.cue?.target==='alerta'&&s.event?.source?.startsWith('REPRISE')?list:[...list,s.event]
+ delivery.receive(items.filter(Boolean).map(e=>({...e,name:names.get(e.name.toLowerCase())||e.name})),s.clock||Date.now())
+ if(delivery.pending)s={...s,test:null,event:null}
+ else if(s.event&&!s.event.source?.startsWith('REPRISE'))s={...s,event:null}
+ }
  if(obs==='resumo'&&!params.has('previa')&&routeProgram(s))return
  if(obs&&!params.has('previa')&&!programId)s=withSourceTest(s)
  s.icons=s.icons.map(asset)
@@ -119,8 +129,10 @@ let last='',lastRoll=''
 function frame(){
  requestAnimationFrame(frame)
  if(['geral','resumo','ranking'].includes(obs))return
- const e=active
- const t=performance.now()-offset
+ if(delivery&&document.visibilityState==='hidden')return
+ const queued=delivery?.frame(performance.now())
+ const e=queued||active
+ const t=queued?queued.age:performance.now()-offset
  $('alert').hidden=!e||!e.sides||!Number.isFinite(t)||t<0||t>=8500
  if($('alert').hidden)return
  const rollId=e.rollId??e.start
@@ -135,6 +147,7 @@ function frame(){
  lastRoll=rollId
  }
  drawDie($('die'),e.sides,e.value||1,e.value?0:1.15+12*Math.pow(Math.max(0,1-t/3500),1.65)+Math.max(0,t-3500)/500)
+ if(queued?.value&&document.visibilityState==='visible'&&$('alert').getClientRects().length)delivery.paint(rollId)
 }
 frame()
 

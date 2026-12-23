@@ -423,7 +423,7 @@ test('Controle ao vivo exige fonte, respeita rodada e compartilha placar real',a
  assert.equal((await run('admin','POST','direct',cue)).code,409)
  await source()
  assert.equal((await run('overlay','POST','direct',cue)).code,403)
- assert.equal((await run('moderator','POST','direct',{...cue,target:'alerta'})).code,400)
+ assert.equal((await run('moderator','POST','direct',{...cue,target:'alerta'})).code,409)
  const sent=await run('moderator','POST','direct',cue)
  assert.equal((await source()).body.data.cue.target,'geral')
  assert.equal((await run('admin','GET','mirror')).body.desk.received,sent.body.cue.start)
@@ -433,4 +433,78 @@ test('Controle ao vivo exige fonte, respeita rodada e compartilha placar real',a
  assert.equal((await run('admin','POST','direct',cue)).code,409)
  await run('admin','POST','direct',{...cue,target:'stop'})
  assert.equal((await source()).body.data.cue.target,'stop')
+})
+test('Fontes individuais recebem e confirmam somente o comando destinado a elas',async()=>{
+ const {mirror}=require('./lib/mirror.cjs'),cache=new Map()
+ const run=async(role,method,action,body={},source,ack)=>{
+ const r=res()
+ await mirror({method,query:{action,source,ack,version:'2'},body},r,{role},JSON.stringify,JSON.parse,cache)
+ return r.body
+ }
+ const source=(id,ack)=>run('overlay','GET','overlay',{},id,ack)
+ await run('channel','POST','mirror',{month:'2026-12',connected:true,players:[{name:'ana',score:54}],history:[{name:'ana',sides:20,value:4,total:54,source:'!cass'}]})
+ await source()
+ assert.equal((await run('admin','GET','mirror')).desk.ready,false)
+ await source('alerta')
+ const changed=await run('admin','POST','direct',{target:'alerta',duration:15,expectedRoll:123})
+ assert.match(changed.error,/Outra rodada/)
+ for(const target of ['geral','ranking','alerta','resumo']){
+ await source(target)
+ const {cue}=await run('moderator','POST','direct',{target,duration:15})
+ assert.equal(cue.route,target)
+ assert.equal((await source('legacy')).data.cue,undefined)
+ const frame=(await source(target)).data
+ assert.equal(frame.cue.target,target)
+ if(target==='alerta')assert.equal(frame.cue.roll.value,4)
+ await source(target,cue.start)
+ const status=await run('admin','GET','mirror')
+ assert.equal(status.desk.received,cue.start)
+ assert.equal(status.data.players[0].score,54)
+ }
+})
+
+test('Fonte recupera dois resultados em ordem e não repete após reiniciar',()=>{
+ const storage=new Map(),now=Date.now()
+ const create=()=>require('./public/game.js').alertQueue({getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},'test')
+ const events=[{start:now-310000,value:2},{start:now-60000,value:7},{start:now-20000,value:4}]
+ let queue=create()
+ queue.receive(events,now)
+ queue.receive(events,now)
+ assert.equal(queue.pending,2)
+ const observed=new Set()
+ for(let t=0;t<=18000;t+=100){
+ const e=queue.frame(t)
+ if(e?.value){observed.add(e.value);queue.paint(e.rollId)}
+ }
+ assert.deepEqual([...observed],[7,4])
+ assert.equal(queue.pending,0)
+ queue=create()
+ queue.receive(events,now)
+ assert.equal(queue.pending,0)
+})
+test('Fonte interrompida não confirma até exibir o resultado',()=>{
+ const now=Date.now(),q=require('./public/game.js').alertQueue(null,'test')
+ q.receive([{start:now,value:null}],now)
+ q.frame(0)
+ assert.ok(q.frame(20000).age<=250)
+ q.receive([{start:now,value:4}],now+20000)
+ for(let t=20100;t<24000;t+=100)q.frame(t)
+ assert.equal(q.last,0)
+ for(let t=24000;t<26000;t+=100){const e=q.frame(t);q.paint(e.rollId)}
+ assert.equal(q.last,now)
+})
+test('Fonte recebe somente resultados recentes, sem log privado, com confirmação no painel',async()=>{
+ const {mirror}=require('./lib/mirror.cjs'),cache=new Map(),now=Date.now()
+ const run=async(role,method,query,body={})=>{
+ const r=res()
+ await mirror({method,query,body},r,{role},JSON.stringify,JSON.parse,cache)
+ return r.body
+ }
+ const start=now-60000
+ await run('channel','POST',{action:'mirror'},{month:'2026-12',sentAt:now,players:[],history:[{start,value:7,sides:20,name:'teste',private:'x'},{start:now-310000,value:4}]})
+ const {data}=await run('overlay','GET',{action:'overlay',source:'alerta',shown:String(start)})
+ assert.equal(data.recent.length,1)
+ assert.equal(data.recent[0].private,undefined)
+ assert.equal(data.log,undefined)
+ assert.equal((await run('admin','GET',{action:'mirror'})).desk.shown,start)
 })

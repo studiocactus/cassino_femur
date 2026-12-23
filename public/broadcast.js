@@ -2,6 +2,32 @@ let badgeImages={}
 const params=new URLSearchParams(location.search)
 let full=obs==='geral',strip=obs==='resumo'
 let programId=0,programTimer
+let sourceAck=0,remoteTimer,manualRanking=params.get('controle')==='1'
+if(manualRanking&&['geral','ranking'].includes(obs))document.body.classList.add('remoteHidden')
+function remoteFrame(s){
+ const cue=s.cue,remaining=cue?.until-s.cueNow
+ const valid=remaining>0&&s.cueNow-s.at<=45000
+ if(obs==='alerta'){
+ if(!s.event&&valid&&cue.target==='alerta'&&cue.roll){
+ const age=Math.max(0,s.cueNow-cue.start)
+ return {...s,test:null,event:{...cue.roll,age,start:cue.start,rollId:cue.start,
+ source:'REPRISE · '+cue.roll.source,value:age<3500?null:cue.roll.value}}
+ }
+ return s
+ }
+ if(obs==='geral'||obs==='ranking'){
+ if(valid&&(cue.target===obs||cue.target==='stop'))manualRanking=true
+ if(manualRanking){
+ const visible=valid&&cue.target===obs&&!s.event
+ const testing=s.test?.target===obs&&s.test.age>=0&&s.test.age<15000
+ document.body.classList.toggle('remoteHidden',!visible&&!testing)
+ clearTimeout(remoteTimer)
+ if(visible)remoteTimer=setTimeout(()=>document.body.classList.add('remoteHidden'),remaining)
+ if(visible)return {...s,test:null,simulation:'real-'+cue.start,simAge:s.cueNow-cue.start}
+ }
+ }
+ return s
+}
 function clearProgram(){
  clearTimeout(programTimer)
  programId=0
