@@ -303,6 +303,45 @@ async function checkAccount(){
  if(!response.ok)throw Error()
  return response.json()
 }
+function dashboard(){
+ if(obs||!live)return
+ const section=document.querySelector('main section')
+ const nav=document.createElement('nav')
+ nav.id='dashboardNav'
+ nav.setAttribute('aria-label','Seções do cassino')
+ const rounds=$('history').parentElement
+ const feed=$('events')?.parentElement
+ const groups=[
+ ['inicio','Visão geral',[section.querySelector('.heading'),$('stage'),rounds,feed]],
+ ['participantes','Participantes',[$('admin')]],
+ ['overlays','Overlays',[$('sources')]],
+ ['livePix','LivePix',[$('livePix')]]
+ ].filter(([, ,nodes])=>nodes[0])
+ $('admin').querySelector('h2').textContent='Participantes e saldos'
+ section.prepend($('stats'),nav)
+ rounds.after(...(feed?[feed]:[]))
+ function select(){
+ const active=groups.find(([key])=>location.hash==='#'+key)||groups[0]
+ groups.forEach((group,i)=>{
+ nav.children[i].setAttribute('aria-current',group===active?'page':'false')
+ for(const node of group[2])if(node)node.hidden=group!==active
+ })
+ if($('activity'))$('activity').hidden=active!==groups[0]
+ }
+ for(const [key,title] of groups){
+ const link=document.createElement('a')
+ link.href='#'+key
+ link.textContent=title
+ link.onclick=e=>{
+ e.preventDefault()
+ history.pushState(null,'',link.href)
+ select()
+ }
+ nav.append(link)
+ }
+ window.addEventListener('hashchange',select)
+ select()
+}
 function launchPanel(){
  document.body.classList.remove('locked')
  if(hosted){
@@ -317,6 +356,7 @@ function launchPanel(){
  if(!obs)setupSources()
  if(!obs&&live&&(hosted||local))setupPix()
  setupAdmin()
+ dashboard()
  poll()
 }
 async function enter(){
@@ -441,6 +481,7 @@ function watchPanel(){
  if(!obs){
  setupSources(true)
  setupAdmin(true)
+ dashboard()
  $('admin').prepend(info)
  $('tag').textContent=account.role==='moderator'?'MODERAÇÃO   /   FEMO0':'ADMINISTRADOR   /   FEMO0'
  document.querySelector('section .heading h1').textContent='Monitor da live'
@@ -691,8 +732,8 @@ function setupPix(){
  const date=new Date(e.createdAt).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})
  description.textContent=e.name+' · '+date+' · '+e.amount.toLocaleString('pt-BR',{style:'currency',currency:'BRL'})
  row.append(description)
- const player=latest?.players.find(p=>/^\w{1,25}$/.test(p.name)&&p.name.toLowerCase()===e.name.toLowerCase())
- for(const matchLogin of player?[true,false]:[false]){
+ const player=pixPlayer(latest?.players||[],e.name)
+ const matchLogin=!!player
  const action=document.createElement('button'),target=matchLogin?'@'+player.name:'Pix · '+e.name
  action.textContent='D'+pixDie(e.amount)+' para '+target
  action.onclick=async()=>{
@@ -707,7 +748,6 @@ function setupPix(){
  }catch{note.textContent='Não foi possível recuperar. Consulte novamente para verificar se o Pix já foi processado.'}
  }
  row.append(action)
- }
  list.append(row)
  }
  }catch{note.textContent='Não foi possível consultar a LivePix. Verifique a conexão.'}

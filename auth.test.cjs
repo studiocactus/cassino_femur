@@ -347,3 +347,29 @@ test('LivePix • valor por contribuição, taxa coberta e recuperação sem dup
  assert.equal(game.state(now+4000).players[0].score,42)
  assert.equal(game.snapshot().players.length,1)
 })
+
+test('Pix une saldo antigo, preserva dados da Twitch e não repete recibos',()=>{
+ const create=require('./public/game.js'),now=Date.now()
+ const db=create(()=>null,()=>{},()=>0,true).snapshot()
+ db.players=[{name:'Pix · THENEES',score:45},{name:'Thenees',score:38,alias:'Denis',login:'thenees',badges:['vip']}]
+ db.history=[{name:'Pix · THENEES',value:4}]
+ db.receipts=['old']
+ let raw=JSON.stringify(db)
+ const load=()=>create(()=>raw,x=>raw=x,(a,b)=>b?b-1:0,true)
+ const g=load()
+ assert.equal(g.snapshot().history[0].name,'Thenees')
+ for(const [name,receipt] of [['Thenees','old'],[' thenEEs ','new'],['Denis','alias']])g.play({name,mode:'LivePix',amount:4,receipt},now)
+ assert.equal(g.snapshot().queue.length,2)
+ g.state(now+20000)
+ assert.deepEqual(load().snapshot().players,[{name:'Thenees',score:91,alias:'Denis',login:'thenees',badges:['vip']}])
+})
+test('Pix não escolhe entre apelidos iguais e prioriza o login',()=>{
+ const g=require('./public/game.js')(()=>null,()=>{},()=>1,true)
+ g.snapshot().players=[{name:'A',alias:'Sol',score:1},{name:'B',alias:'Sol',score:2}]
+ const event={name:'Sol',mode:'LivePix',amount:4,receipt:'one'}
+ g.play(event,Date.now())
+ assert.equal(g.snapshot().queue[0].name,'Pix · Sol')
+ g.snapshot().players.push({name:'sol',score:3})
+ g.play({...event,receipt:'two'},Date.now())
+ assert.equal(g.snapshot().queue[1].name,'sol')
+})

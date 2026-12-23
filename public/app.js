@@ -64,7 +64,8 @@ function render(s){
  let log=$('activity')
  if(!log){
  log=document.createElement('article');log.id='activity'
- $('sources').after(log)
+ $('history').parentElement.after(log)
+ log.hidden=$('history').parentElement.hidden
  }
  if(log.dataset.time!==String(s.activity[0]?.time)){
  log.dataset.time=String(s.activity[0]?.time)

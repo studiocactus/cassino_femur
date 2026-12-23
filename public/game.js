@@ -8,7 +8,31 @@ const openingLogins=new Map([
 function playerLogin(name){
  return knownLogins.get(name.toLowerCase())||name
 }
+const pixPrefix='Pix · '
+function pixPlayer(players,name){
+ const key=name.trim().toLowerCase()
+ const accounts=players.filter(p=>!p.name.startsWith(pixPrefix))
+ const direct=accounts.find(p=>p.name.toLowerCase()===key)
+ if(direct)return direct
+ const matches=accounts.filter(p=>p.login?.toLowerCase()===key)
+ if(matches.length)return matches.length===1?matches[0]:undefined
+ const labels=accounts.filter(p=>validAlias(p.alias)&&p.alias.trim().toLowerCase()===key)
+ return labels.length===1?labels[0]:undefined
+}
+function reconcilePix(db){
+ const links=new Map()
+ for(const row of [...db.players,...(db.queue||[]),...(db.history||[]),...(db.log||[])]){
+ if(!row.name?.startsWith(pixPrefix)||links.has(row.name.toLowerCase()))continue
+ const target=pixPlayer(db.players,row.name.slice(pixPrefix.length))
+ if(target)links.set(row.name.toLowerCase(),target.name)
+ }
+ if(!links.size)return
+ // Keep the Twitch record even when the Pix balance was higher.
+ for(const list of [db.players,db.opening])list?.sort((a,b)=>Number(a.name.startsWith(pixPrefix))-Number(b.name.startsWith(pixPrefix)))
+ mergePlayers(db,links)
+}
 function mergePlayers(db,aliases=knownLogins){
+ const initialMerge=aliases===knownLogins
  if(aliases===knownLogins&&Array.isArray(db.opening)&&(Number(db.loginsMigrated)||0)<3){
  const labels=new Set(db.opening.map(p=>p.name.toLowerCase()))
  const versions=new Map([['cofeeman',2],['paolo',3]])
@@ -46,6 +70,7 @@ function mergePlayers(db,aliases=knownLogins){
  }
  for(const prize of db.prizes||[])if(prize.key==='@'+old)prize.key=key
  }
+ if(initialMerge)reconcilePix(db)
  return db
 }
 function validAlias(value){return typeof value==='string'&&/^[\p{L}\p{M}\d_ .·-]{1,32}$/u.test(value)&&!!value.trim()}
@@ -236,6 +261,11 @@ function tick(now){
  p.score+=e.value
  applySpecial(e,p)
  e.total=p.score
+ if(live){
+ reconcilePix(db)
+ p=findPlayer(e.name)||p
+ e.total=p.score
+ }
  db.players.sort((a,b)=>b.score-a.score)
  ;(db.log??=[]).push({time:e.start+3500,type:'Dado',name:p.name,value:e.value,sides:e.sides,source:e.source,score:p.score,effect:e.effect})
  db.history=[e,...db.history].slice(0,30)
@@ -259,7 +289,7 @@ function play({name,sub,mode,amount,receipt,badges,matchLogin=false,flash=false}
  name=name.trim()
  if(live&&mode!=='LivePix')name=playerLogin(name)
  if(live&&mode==='LivePix'){
- const linked=matchLogin&&db.players.find(p=>/^\w{1,25}$/.test(p.name)&&p.name.toLowerCase()===name.toLowerCase())
+ const linked=pixPlayer(db.players,name)
  if(matchLogin&&!linked)throw Error('Login não encontrado.')
  name=linked?linked.name:'Pix · '+name
  }
