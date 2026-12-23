@@ -25,6 +25,38 @@ const server=http.createServer(async(req,res)=>{
  return res.end(fs.readFileSync('public/'+path))
  }
  res.setHeader('Content-Type','application/json')
+ if(url==='/pix-connect'&&req.method==='POST'&&req.headers.host==='127.0.0.1:4174'&&req.headers.origin==='http://127.0.0.1:4174'&&req.headers['content-type']==='application/json'){
+ if(pix.state!=='desativada'){res.writeHead(409);return res.end('{}')}
+ let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>4096)throw Error()}
+ const {clientId,secret,remember}=JSON.parse(raw)
+ if(![clientId,secret].every(v=>typeof v==='string'&&/^[a-zA-Z0-9_.+~=/:-]{1,1024}$/.test(v)))throw Error()
+ const env={LIVEPIX_ID:clientId,LIVEPIX_SECRET:secret}
+ await require('./livepix.cjs').recent(Date.now(),env,{})
+ if(pix.state!=='desativada')throw Error()
+ if(remember===true){
+ const file='Dados/local.env'
+ const previous=fs.existsSync(file)?fs.readFileSync(file,'utf8'):''
+ const lines=previous.split(/\r?\n/).filter(x=>!/^\s*(?:export\s+)?LIVEPIX_(ID|SECRET)\s*=/.test(x))
+ fs.writeFileSync(file+'.tmp',[...lines,'LIVEPIX_ID='+clientId,'LIVEPIX_SECRET='+secret,''].join('\n'),{mode:0o600})
+ fs.renameSync(file+'.tmp',file)
+ }
+ Object.assign(process.env,env)
+ pix.state='conectando';pix.start()
+ return res.end('{"ok":true}')
+ }
+ if(url==='/pix-recovery'&&req.method==='POST'&&req.headers.host==='127.0.0.1:4174'&&req.headers.origin==='http://127.0.0.1:4174'&&req.headers['content-type']==='application/json'){
+ let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>512)throw Error()}
+ const {receipt,matchLogin}=JSON.parse(raw)
+ const events=await require('./livepix.cjs').recent(now-86400000)
+ if(!events)return res.end(JSON.stringify({events:null}))
+ live.state(Date.now())
+ const pending=events.filter(e=>!live.snapshot().receipts?.includes(e.receipt))
+ if(!receipt)return res.end(JSON.stringify({events:pending}))
+ const match=pending.find(e=>e.receipt===receipt)
+ if(!match){res.writeHead(409);return res.end('{}')}
+ const result=live.play({...match,matchLogin:matchLogin===true},Date.now())
+ return res.end(JSON.stringify({ok:!!result}))
+ }
  if(url==='/play'&&req.method==='POST'&&req.headers['content-type']==='application/json'){
  let body='';for await(const chunk of req){body+=chunk;if(body.length>1024)throw Error()}
  game.state(Date.now());return res.end(JSON.stringify(game.play(JSON.parse(body),Date.now())))

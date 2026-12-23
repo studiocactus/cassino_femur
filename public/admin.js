@@ -315,6 +315,7 @@ function launchPanel(){
  if(obs&&hosted)return watchPanel()
  if(staff())return watchPanel()
  if(!obs)setupSources()
+ if(!obs&&live&&(hosted||local))setupPix()
  setupAdmin()
  poll()
 }
@@ -393,7 +394,7 @@ function startPix(){
  const r=await fetch('/api/auth?action=pix&since='+since,{cache:'no-store'})
  if(!r.ok)throw Error()
  const {events,now}=await r.json()
- if(!events){pixStatus='desativada';return}
+ if(!events){pixStatus='desativada';setTimeout(check,60000);return}
  for(const event of events)mutation((g,t)=>g.play(event,t))
  since=Math.max(since,now-60000)
  pixStatus='conectada'
@@ -639,4 +640,77 @@ function setupSources(previewOnly=false){
  note.textContent=remote?'Salvo. O Top 3 recebe o novo tempo automaticamente.':'Salvo. Copie novamente o link do Top 3 para o OBS.'
  }
  update()
+}
+
+function setupPix(){
+ const box=document.createElement('article')
+ box.id='livePix'
+ box.innerHTML='<div class="heading"><h2>LivePix</h2><small id="pixState">Verificando…</small></div><p>R$ 4, 6, 8, 10 ou 12 dão o dado correspondente. A partir de R$ 20, vale um D20.</p><div id="pixSetup" hidden></div><button id="pixRecover">Recuperar Pix · últimas 24 h</button><p id="pixNote" role="status"></p><div id="pixPending"></div>'
+ $('sources').after(box)
+ const note=$('pixNote'),setup=$('pixSetup'),list=$('pixPending')
+ setup.innerHTML='<p>Em <a target="_blank" rel="noopener noreferrer" href="https://dashboard.livepix.gg/">LivePix ↗</a>, abra Configurações → API → Nova Aplicação. Use a conta do canal e a permissão messages:read.</p>'
+ const post=async(path,body)=>{
+ const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+ if(!r.ok)throw Error()
+ return r.json()
+ }
+ if(local){
+ const form=document.createElement('form')
+ form.autocomplete='off';form.method='post'
+ form.innerHTML='<label>Client ID<input required autocomplete="off" name="clientId" maxlength="1024"></label><label>Client Secret<input required autocomplete="new-password" name="secret" type="password" maxlength="1024"></label><label><input type="checkbox" name="remember"> Lembrar neste PC em Dados/local.env (arquivo de texto privado)</label><button>Conectar LivePix</button>'
+ setup.append(form)
+ form.onsubmit=async e=>{
+ e.preventDefault()
+ const {clientId,secret,remember}=form.elements
+ const button=form.querySelector('button')
+ button.disabled=true
+ note.textContent='Verificando acesso à LivePix…'
+ try{
+ await post('/pix-connect',{clientId:clientId.value.trim(),secret:secret.value.trim(),remember:remember.checked})
+ form.reset()
+ note.textContent='Conectada. Use Recuperar Pix para consultar doações anteriores.'
+ setup.hidden=true
+ }catch{note.textContent='Não foi possível conectar. Confira o ID, o segredo e a leitura de mensagens.'}
+ finally{secret.value='';button.disabled=false}
+ }
+ }else setup.insertAdjacentHTML('beforeend','<p>Na Vercel, configure LIVEPIX_ID e LIVEPIX_SECRET em Production e publique novamente.</p>')
+ $('pixRecover').onclick=async()=>{
+ const button=$('pixRecover')
+ if(!local&&!owner){note.textContent='Use a aba principal do canal.';return}
+ button.disabled=true;list.replaceChildren()
+ note.textContent='Consultando doações elegíveis ainda sem rodada…'
+ try{
+ const {events}=local?await post('/pix-recovery',{}):await (await fetch('/api/auth?action=pix&recover=1',{cache:'no-store'})).json()
+ if(events===null){note.textContent='Conecte a LivePix para consultar as doações.';return}
+ const seen=new Set(local?[]:openGame().snapshot().receipts||[])
+ const pending=events.filter(e=>!seen.has(e.receipt))
+ note.textContent=pending.length?'Confira o nome, o horário de Brasília e o valor antes de recuperar.':'Nenhum Pix elegível pendente nas últimas 24 horas.'
+ for(const e of pending){
+ const row=document.createElement('div'),description=document.createElement('span')
+ row.className='rank'
+ const date=new Date(e.createdAt).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})
+ description.textContent=e.name+' · '+date+' · '+e.amount.toLocaleString('pt-BR',{style:'currency',currency:'BRL'})
+ row.append(description)
+ const player=latest?.players.find(p=>/^\w{1,25}$/.test(p.name)&&p.name.toLowerCase()===e.name.toLowerCase())
+ for(const matchLogin of player?[true,false]:[false]){
+ const action=document.createElement('button'),target=matchLogin?'@'+player.name:'Pix · '+e.name
+ action.textContent='D'+pixDie(e.amount)+' para '+target
+ action.onclick=async()=>{
+ if(!confirm('Rodar uma vez para '+target+'? '+description.textContent+(matchLogin?' Confirme a identidade. O nome na LivePix é informado pelo doador.':'')))return
+ const controls=row.querySelectorAll('button')
+ controls.forEach(b=>b.disabled=true)
+ try{
+ const ok=local?(await post('/pix-recovery',{receipt:e.receipt,matchLogin})).ok:mutation((game,t)=>game.play({...e,matchLogin},t))
+ if(!ok)throw Error()
+ row.remove()
+ note.textContent='D'+pixDie(e.amount)+' na fila para '+target+'.'
+ }catch{note.textContent='Não foi possível recuperar. Consulte novamente para verificar se o Pix já foi processado.'}
+ }
+ row.append(action)
+ }
+ list.append(row)
+ }
+ }catch{note.textContent='Não foi possível consultar a LivePix. Verifique a conexão.'}
+ finally{button.disabled=false}
+ }
 }

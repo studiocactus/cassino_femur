@@ -47,7 +47,14 @@ function render(s){
  if(['geral','resumo'].includes(obs))return broadcast(s)
  $('status').textContent=live?(s.connected?'●  Chat conectado · femo0':'○  Reconectando ao chat…'):local?'●  Simulação local':'●  Demo neste navegador'
  $('queue').textContent=s.pending?s.pending+' na fila':''
- if(live&&s.pix) $('status').textContent+='   /   LivePix '+s.pix
+ if(live&&s.pix){
+ $('status').textContent+='   /   LivePix '+s.pix
+ if($('pixState')){
+ $('pixState').textContent=s.pix
+ $('pixState').style.color=s.pix==='conectada'?'#69ebc6':'#ffcb77'
+ $('pixSetup').hidden=s.pix!=='desativada'
+ }
+ }
  if(!local&&live&&!obs&&!staff())renderAdmin(s)
  if(local&&live&&!obs){
  latest=s

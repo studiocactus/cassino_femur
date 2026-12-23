@@ -172,3 +172,12 @@ body.testing:after{content:"TESTE";position:fixed;z-index:100;top:2vh;right:2vw;
 #previewDialog iframe{max-height:none}
 #previewDialog strong{display:inline-block}
 @media(max-width:650px){#previewDialog button{font-size:12px;padding:7px;margin:3px}#previewDialog strong{display:block;float:none;clear:both}}
+
+#livePix p{color:#c5bedc;font-size:14px;line-height:1.5}
+#livePix small{margin-left:auto}
+#livePix form{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));margin-bottom:16px}
+#livePix label{font-size:13px}
+#livePix input:not([type=checkbox]){min-width:0;flex:1}
+#pixPending .rank{flex-wrap:wrap}
+#pixPending button{font-size:13px}
+#pixNote:empty{display:none}

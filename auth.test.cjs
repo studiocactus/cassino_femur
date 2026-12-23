@@ -323,3 +323,27 @@ test('Sinal de teste chega à fonte de leitura sem criar jogadas',async()=>{
  await call('POST','channel')
  assert.equal((await call('GET','overlay')).data.test,null)
 })
+
+test('LivePix • valor por contribuição, taxa coberta e recuperação sem duplicação',async t=>{
+ const {recent,donation}=require('./livepix.cjs')
+ const now=Date.now()
+ const base={id:'pix-example',username:'Thenees',amount:400,currency:'BRL',createdAt:new Date(now).toISOString()}
+ const game=require('./public/game.js')(()=>null,()=>{},(a,b)=>b?b-1:0,true)
+ game.adjust('Thenees',38,null,now)
+ for(const cents of [399,401,500,700,1199,1250,1999])assert.equal(donation({...base,amount:cents},now),undefined)
+ for(const cents of [400,600,800,1000,1200,2000,2001,2500,100000]){
+ const event=donation({...base,id:'d'+cents,amount:cents},now)
+ const g=require('./public/game.js')(()=>null,()=>{},(a,b)=>b?b-1:0,true)
+ g.play(event,now)
+ assert.equal(g.snapshot().queue[0].sides,Math.min(20,cents/100))
+ }
+ assert.equal(donation({...base,amount:432,coverFees:true,fee:32},now).amount,4)
+ assert.equal(donation({...base,flagged:true},now),undefined)
+ t.mock.method(global,'fetch',async url=>Response.json(url.endsWith('/token')?{access_token:'mock',expires_in:300}:{data:[base]}))
+ const [event]=await recent(now-86400000,{LIVEPIX_ID:'test',LIVEPIX_SECRET:'test'},{})
+ game.play({...event,matchLogin:true},now)
+ game.play(event,now)
+ assert.equal(game.snapshot().queue.length,1)
+ assert.equal(game.state(now+4000).players[0].score,42)
+ assert.equal(game.snapshot().players.length,1)
+})

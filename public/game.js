@@ -50,6 +50,11 @@ function mergePlayers(db,aliases=knownLogins){
 }
 function validAlias(value){return typeof value==='string'&&/^[\p{L}\p{M}\d_ .·-]{1,32}$/u.test(value)&&!!value.trim()}
 function playerLabel(p){return validAlias(p.alias)?p.alias:p.name}
+function pixDie(amount){
+ if(typeof amount!=='number'||!Number.isFinite(amount))return 0
+ if(amount>=20)return 20
+ return [4,6,8,10,12].includes(amount)?amount:0
+}
 function fmtPoints(n){return String(Math.ceil(n))}
 function createGame(read,write,r,live=false){
 const icons=[0,1,2,3,4].map(i=>"art/"+i+".png")
@@ -249,14 +254,18 @@ function identify(login,badges){
  if(p.name.toLowerCase()!==login)mergePlayers(db,new Map([[p.name.toLowerCase(),login]]))
  save()
 }
-function play({name,sub,mode,amount,receipt,badges,flash=false},now){
+function play({name,sub,mode,amount,receipt,badges,matchLogin=false,flash=false},now){
  if(typeof name!=='string'||!/^[\p{L}\d_ .-]{1,25}$/u.test(name)||!name.trim())throw Error()
  name=name.trim()
  if(live&&mode!=='LivePix')name=playerLogin(name)
- if(live&&mode==='LivePix')name='Pix · '+name
+ if(live&&mode==='LivePix'){
+ const linked=matchLogin&&db.players.find(p=>/^\w{1,25}$/.test(p.name)&&p.name.toLowerCase()===name.toLowerCase())
+ if(matchLogin&&!linked)throw Error('Login não encontrado.')
+ name=linked?linked.name:'Pix · '+name
+ }
  const key='@'+name.toLowerCase(),paid=['LivePix','Subs','Sub','Resub','Bits'].includes(mode)
  if(!paid&&!['!cass','Trinca'].includes(mode))throw Error('Evento inválido')
- if(mode==='LivePix'&&![4,6,8,10,12,20].includes(amount))throw Error('Valor inválido')
+ if(mode==='LivePix'&&!pixDie(amount))throw Error('Valor inválido')
  if(mode==='Bits'&&(!Number.isSafeInteger(amount)||amount<=50))return
  if(mode==='Subs'&&(!Number.isSafeInteger(amount)||amount<1))return
   if(live&&(paid||mode==='Trinca'&&receipt)){
@@ -273,11 +282,11 @@ function play({name,sub,mode,amount,receipt,badges,flash=false},now){
  save();return {icons,msg:'Sem trinca. Tente em 5 min.'}
  }
  }
- const sides=mode==='LivePix'?amount:paid||sub?20:10
+ const sides=mode==='LivePix'?pixDie(amount):paid||sub?20:10
  const pick=!paid?db.picks?.[participantKey(name)]:undefined
  const rolls=mode==='Subs'?amount:1
  for(let i=1;i<=rolls;i++){
- const source=({Subs:rolls===1?'1 sub presenteado':'Sub presenteado '+i+'/'+rolls,Sub:'Inscrição',Resub:'Renovação',Bits:amount+' Bits',LivePix:'LivePix • R$ '+amount})[mode]||(sub?'!cass • Sub':'!cass • Sem sub')
+ const source=({Subs:rolls===1?'1 sub presenteado':'Sub presenteado '+i+'/'+rolls,Sub:'Inscrição',Resub:'Renovação',Bits:amount+' Bits',LivePix:'LivePix • R$ '+String(amount).replace('.',',')})[mode]||(sub?'!cass • Sub':'!cass • Sem sub')
  const start=Math.max(now,(db.queue.at(-1)?.start||0)+8700)
  db.queue.push({name,badges,icons,sides,pick,flash,value:r(1,sides+1),source,start})
  }
@@ -302,7 +311,7 @@ const e=db.queue[0]
 return {icons,players:db.players,history:db.history,month:db.month,pending:Math.max(0,db.queue.length-1),event:e&&{...e,age:now-e.start,value:e.total!=null?e.value:null}}
 }}
 }
-if(typeof module!=='undefined'){module.exports=createGame;module.exports.mergePlayers=mergePlayers;module.exports.validAlias=validAlias}
+if(typeof module!=='undefined'){module.exports=createGame;module.exports.mergePlayers=mergePlayers;module.exports.validAlias=validAlias;module.exports.pixDie=pixDie}
 
 
 
