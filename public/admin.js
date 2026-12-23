@@ -120,7 +120,42 @@ function setupAdmin(readOnly=false){
  storeData(JSON.stringify(validate(base,existing.month)))
  }
  owner=true
- const award=(event,now)=>mutation(g=>g.play(event,now)),command=(...args)=>mutation(g=>g.command(...args))
+ const command=(...args)=>mutation(g=>g.command(...args))
+ const backlogKey='femur.pendingWins.v1'
+ const backlog=JSON.parse(localStorage.getItem(backlogKey)||'[]')
+ function flushWins(){
+ if(!backlog.length)return
+ const game=openGame(),now=Date.now()
+ game.state(now)
+ while(backlog.length){
+ const event=backlog[0]
+ if(!game.snapshot().receipts?.includes(event.receipt))game.play(event,now)
+ backlog.shift()
+ localStorage.setItem(backlogKey,JSON.stringify(backlog))
+ }
+ }
+ function award(event,now){
+ if(event.mode!=='Trinca')return mutation(g=>g.play(event,now))
+ backlog.push(event)
+ try{
+ localStorage.setItem(backlogKey,JSON.stringify(backlog))
+ flushWins()
+ return {msg:'Na fila'}
+ }catch{
+ return {msg:'Falha ao salvar, tentando novamente'}
+ }
+ }
+ let recovered=false
+ setInterval(()=>{
+ try{
+ flushWins()
+ if(!hosted||recovered||!channel?.connected)return
+ for(const item of account.recoveries||[]){
+ if(openGame().recoverTrinca(item.name,item.at,item.sub,Date.now()))report(item.name,'Trinca recuperada · D'+(item.sub?20:10)+' na fila')
+ }
+ recovered=true
+ }catch{report('Cassino','Não foi possível salvar. Verifique o armazenamento do navegador.')}
+ },3000)
  const identify=(login,badges)=>{
  const p=latest?.players.find(p=>p.name.toLowerCase()===login)
  if(p&&(p.login!==login||JSON.stringify(p.badges)!==JSON.stringify(badges)))mutation(g=>g.identify(login,badges))

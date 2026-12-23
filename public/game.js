@@ -267,7 +267,7 @@ function tick(now){
  e.total=p.score
  }
  db.players.sort((a,b)=>b.score-a.score)
- ;(db.log??=[]).push({time:e.start+3500,type:'Dado',name:p.name,value:e.value,sides:e.sides,source:e.source,score:p.score,effect:e.effect})
+ ;(db.log??=[]).push({time:e.start+3500,originalTime:e.originalTime,type:'Dado',name:p.name,value:e.value,sides:e.sides,source:e.source,score:p.score,effect:e.effect})
  db.history=[e,...db.history].slice(0,30)
  changed=true
  }
@@ -284,7 +284,24 @@ function identify(login,badges){
  if(p.name.toLowerCase()!==login)mergePlayers(db,new Map([[p.name.toLowerCase(),login]]))
  save()
 }
-function play({name,sub,mode,amount,receipt,badges,matchLogin=false,flash=false},now){
+function recoverTrinca(name,at,sub,now){
+ if(!live||!Number.isSafeInteger(at)||at>now||typeof sub!=='boolean')return
+ tick(now)
+ if(new Date(at).toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'}).slice(0,7)!==db.month)return
+ const p=findPlayer(name)
+ if(!p)return
+ const receipt='recovery:'+name.toLowerCase()+':'+at
+ if(db.receipts?.includes(receipt))return
+ const recorded=[...db.queue,...db.history,...(db.log||[])].some(e=>
+ e.source?.startsWith('!cass')&&findPlayer(e.name)===p&&Math.abs((e.originalTime??e.start??e.time)-at)<300000)
+ if(recorded){
+ ;(db.receipts??=[]).push(receipt)
+ save()
+ return
+ }
+ return play({name:p.name,sub,mode:'Trinca',receipt,originalTime:at},now)
+}
+function play({name,sub,mode,amount,receipt,badges,matchLogin=false,flash=false,originalTime},now){
  if(typeof name!=='string'||!/^[\p{L}\d_ .-]{1,25}$/u.test(name)||!name.trim())throw Error()
  name=name.trim()
  if(live&&mode!=='LivePix')name=playerLogin(name)
@@ -318,7 +335,7 @@ function play({name,sub,mode,amount,receipt,badges,matchLogin=false,flash=false}
  for(let i=1;i<=rolls;i++){
  const source=({Subs:rolls===1?'1 sub presenteado':'Sub presenteado '+i+'/'+rolls,Sub:'Inscrição',Resub:'Renovação',Bits:amount+' Bits',LivePix:'LivePix • R$ '+String(amount).replace('.',',')})[mode]||(sub?'!cass • Sub':'!cass • Sem sub')
  const start=Math.max(now,(db.queue.at(-1)?.start||0)+8700)
- db.queue.push({name,badges,icons,sides,pick,flash,value:r(1,sides+1),source,start})
+ db.queue.push({name,badges,icons,sides,pick,flash,value:r(1,sides+1),source:originalTime?source+' · Recuperação':source,start,originalTime})
  }
  save();return {icons:paid?null:icons,msg:db.queue.length>1?'Na fila • posição '+db.queue.length:'Rodada iniciada'}
 }
@@ -335,7 +352,7 @@ function adjust(name,score,expected,now){
  db.players.sort((a,b)=>b.score-a.score)
  save()
 }
-return {play,save,command,adjust,identify,editParticipant,snapshot:()=>db,state(now){
+return {play,recoverTrinca,save,command,adjust,identify,editParticipant,snapshot:()=>db,state(now){
 tick(now)
 const e=db.queue[0]
 return {icons,players:db.players,history:db.history,month:db.month,pending:Math.max(0,db.queue.length-1),event:e&&{...e,age:now-e.start,value:e.total!=null?e.value:null}}

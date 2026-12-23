@@ -1,5 +1,17 @@
 function listener(win,command=()=>{},report=()=>{},identify=()=>{}){
- const pending=new Map(),seen=new Map(),bundles=new Map()
+ const pending=new Map(),seen=new Map(),bundles=new Map(),early=new Map(),completed=new Map()
+ function settle(name,entry,reply,now){
+ pending.delete(name)
+ early.delete(name)
+ completed.set(name,{time:now})
+ const triple=reply.icons.every(x=>x===reply.icons[0])
+ let suffix=''
+ if(triple){
+ const saved=win({name,sub:entry.sub,badges:entry.badges,mode:'Trinca',receipt:'cass:'+reply.id},now)
+ suffix=saved?.msg?' · D'+(entry.sub?20:10)+' · '+saved.msg:''
+ }
+ report(name,reply.icons.join(' · ')+suffix)
+ }
  return function line(raw,now=Date.now()){
  const gift=raw.match(/^@(\S+) :tmi\.twitch\.tv USERNOTICE #femo0(?: |$)/)
  if(gift){
@@ -23,12 +35,12 @@ function listener(win,command=()=>{},report=()=>{},identify=()=>{}){
  if(!m)return
  const tags=Object.fromEntries(m[1].split(';').map(x=>x.split('=')))
  if(!tags.id||seen.has(tags.id)||tags['source-room-id']&&tags['source-room-id']!==tags['room-id'])return
- const sender=m[2].toLowerCase(),body=m[3].trim()
+ const sender=m[2].toLowerCase(),body=m[3].replace(/[\u200B-\u200F\uFEFF]/g,'').trim()
  const badges=String(tags.badges||'').split(',').filter(x=>/^[a-z0-9_-]+\/[a-z0-9_-]+$/i.test(x))
  if(sender!=='streamelements'&&tags['user-id'])identify(sender,badges)
  if(Number(tags.bits)>50&&sender!=='ananonymouscheerer'&&sender!=='anonymouscheerer')win({name:sender,mode:'Bits',amount:Number(tags.bits),receipt:'bits:'+tags.id,badges},now)
  if(sender!=='streamelements'&&!/^!(cass$|transferir\s|pontos\s|numeros\s|sorte\s|azar\s|alvo\s)/i.test(body))return
- for(const map of [seen,pending])for(const [k,v] of map)if(now-v.time>300000)map.delete(k)
+ for(const map of [seen,pending,early,completed])for(const [k,v] of map)if(now-v.time>(map===early?15000:300000))map.delete(k)
  seen.set(tags.id,{time:now})
  if(sender!=='streamelements'){
  if(/^!(transferir|pontos|numeros)\s/i.test(body)){
@@ -49,6 +61,7 @@ function listener(win,command=()=>{},report=()=>{},identify=()=>{}){
  if(body.toLowerCase()!=='!cass'){command(sender,body,now);return}
  report(sender,"!cass · "+(sub?"Sub":"Sem sub"))
  pending.set(sender,{time:now,sub,badges})
+ if(early.has(sender))settle(sender,pending.get(sender),early.get(sender),now)
  return
  }
  const clean=body.normalize('NFC').replace(/[\u200B-\u200F\uFEFF]/g,'').replace(/\s+/g,' ')
@@ -56,12 +69,14 @@ function listener(win,command=()=>{},report=()=>{},identify=()=>{}){
  if((!hit||typeof window==='undefined')&&/alavanca|jackpot/i.test(body))report('StreamElements',body.slice(0,320))
  if(!hit)return
  const name=hit[1].toLowerCase(),entry=pending.get(name)
- if(!entry){report(name,'Resultado sem comando recente');return}
- pending.delete(name)
- report(name,[hit[2],hit[3],hit[4]].join(" · "))
- const result=hit[5].match(/PARABÉNS\s+@(\w+)\s*!\s*Você conseguiu os 3\s+(\S+)\s+e ganhou o jackpot!/iu)
- if(result&&result[1].toLowerCase()===name&&[hit[3],hit[4],result[2]].every(x=>x===hit[2]))
- win({name,sub:entry.sub,badges:entry.badges,mode:'Trinca',receipt:'cass:'+tags.id},now)
+ const reply={id:tags.id,time:now,icons:hit.slice(2,5)}
+ if(!entry){
+ if(completed.has(name))return
+ early.set(name,reply)
+ report(name,reply.icons.join(' · ')+' · Aguardando !cass por 15 s')
+ return
+ }
+ settle(name,entry,reply,now)
  }
 }
 function connect(win,command,report=()=>{},ready,record,identify){

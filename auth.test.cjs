@@ -51,6 +51,38 @@ test('OAuth e EventSub',async t=>{
  await auth({...sub,headers:{...sub.headers,cookie:cookie+'zzz'}},response)
  assert.equal(response.code,401)
 })
+test('Trincas do chat sem frase fixa, em ordem inversa e com entrega repetida',()=>{
+ const create=require('./public/game.js'),now=Date.now()
+ const game=create(()=>null,()=>{},(a,b)=>b?b-1:0,true)
+ const receive=listener(game.play)
+ const msg=(id,user,body,dt)=>receive('@id='+id+';subscriber=1 :'+user+'!u@host PRIVMSG #femo0 :'+body,now+dt)
+ const reply=icon=>'thenees puxou a alavanca e saiu >| '+[icon,icon,icon].join(' | ')+' |<'
+ msg(1,'thenees','!cass',0)
+ msg(2,'fake',reply('femo0Tabaquin'),100)
+ assert.equal(game.snapshot().queue.length,0)
+ msg(3,'streamelements',reply('femo0Tabaquin'),200)
+ msg(3,'streamelements',reply('femo0Tabaquin'),300)
+ assert.equal(game.state(now+4200).event.sides,20)
+ msg(4,'streamelements',reply('TwitchConHYPE')+' Parabéns!',1300000)
+ msg(5,'thenees','!cass',1301000)
+ assert.equal(game.state(now+1305000).players[0].score,40)
+ assert.equal(game.snapshot().history.length,2)
+})
+test('Recuperação verifica histórico, fila e recibos após recarregar',()=>{
+ const now=Date.now(),create=require('./public/game.js')
+ let raw
+ const load=()=>create(()=>raw,x=>raw=x,(a,b)=>b?b-1:0,true)
+ const g=load()
+ g.snapshot().players.push({name:'Thenees',score:38,icon:0})
+ const first=now-1500000,second=now-360000
+ g.snapshot().log=[{type:'Dado',name:'thenees',source:'!cass • Sub',time:first+3500}]
+ assert.equal(g.recoverTrinca('Thenees',first,true,now),undefined)
+ assert.ok(g.recoverTrinca('Thenees',second,true,now))
+ assert.equal(load().recoverTrinca('Thenees',second,true,now+50),undefined)
+ assert.equal(load().state(now+4000).players[0].score,58)
+ assert.equal(load().recoverTrinca('Thenees',second,true,now+10000),undefined)
+ assert.equal(load().snapshot().players[0].score,58)
+})
 test('Trinca e presentes via EventSub',()=>{
  const received=[],win=e=>received.push(e),accept=listener(win)
  const send=(type,event)=>handleTwitchEvent({message_id:'evt'},{subscription:{type},event:{broadcaster_user_id:'42',...event}},accept,win,'42')
