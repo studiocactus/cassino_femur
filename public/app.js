@@ -83,6 +83,7 @@ function render(s){
  active=s.event&&{...s.event,name:display(s.event)}
  if(active)offset=performance.now()-active.age
  const key=JSON.stringify([s.month,s.players,s.history])
+ if(live&&!obs&&(!hosted||!staff()&&!owner))rankingSync(Date.now(),'Local')
  if(live&&!obs)$('queue').textContent=!s.event?'Aguardando trinca':s.pending+' na fila'
  if(previous===key)return
  previous=key
@@ -109,7 +110,7 @@ function render(s){
  if(!s.players.length)$('list').textContent='Aguardando o primeiro jackpot'
 }
 async function poll(){
- try{render(await api())}catch{$('status').textContent='Desconectado'}
+ try{render(await api())}catch{$('status').textContent='Desconectado';rankingSync(null,'Sem atualização',true)}
  setTimeout(poll,250)
 }
 

@@ -330,8 +330,19 @@ async function checkAccount(){
  if(!response.ok)throw Error()
  return response.json()
 }
+function rankingSync(at,label,warning=false){
+ const stamp=$('rankingSync')
+ if(!stamp)return
+ stamp.textContent=label+(at?' · '+new Date(at).toLocaleTimeString('pt-BR',{timeZone:'America/Sao_Paulo'}):'')
+ stamp.classList.toggle('warning',warning)
+}
 function dashboard(){
  if(obs||!live)return
+ const stamp=document.createElement('span')
+ stamp.id='rankingSync'
+ stamp.title='Última sincronização do ranking · horário de Brasília'
+ stamp.textContent='Sincronizando…'
+ document.querySelector('aside .heading').append(stamp)
  const section=document.querySelector('main section')
  const nav=document.createElement('nav')
  nav.id='dashboardNav'
@@ -497,8 +508,9 @@ function startSharing(){
  ack={id:edit.id}
  }catch(err){ack={id:edit.id,error:err.message}}
  }
+ rankingSync(last,'Enviado')
  note.textContent='Placar compartilhado com a equipe · '+new Date().toLocaleTimeString('pt-BR')
- }catch{note.textContent='Compartilhamento temporariamente indisponível. O placar local continua ativo.'}
+ }catch{rankingSync(last,'Sem envio',true);note.textContent='Compartilhamento temporariamente indisponível. O placar local continua ativo.'}
  finally{setTimeout(share,500)}
  }
  share()
@@ -515,6 +527,8 @@ function watchPanel(){
  }
  let lastSeen=null
  function display(saved,now,offline=false){
+ const stale=offline||!saved||now-saved.at>45000
+ rankingSync(saved?.at,stale?'Sem atualização':'Recebido',stale)
  const base=account?.opening
  const data=saved?{...saved}:{...base,history:[],pending:0,connected:false}
  if(data.players)mergePlayers(data)
@@ -558,13 +572,17 @@ function watchPanel(){
  if(offline&& !saved)info.textContent+=' Conexão ao vivo indisponível.'
  }
  if(!obs)$('status').textContent='Sincronizando placar…'
+ let refreshTimer,loading=false
  async function refresh(){
+ if(loading)return
+ loading=true
+ clearTimeout(refreshTimer)
  try{
  const r=await fetch('/api/auth?action='+(overlayAccess?'overlay':'mirror'),{headers:overlayAccess?{'X-Overlay':overlayAccess}:{},cache:'no-store',signal:AbortSignal.timeout(8000)})
  if(r.status===401&&!obs)return location.replace('/?erro=sessao')
  if(!r.ok)throw Error()
  const {data,now}=await r.json()
- if(data)lastSeen=data
+ if(data&&(!lastSeen||data.at>=lastSeen.at))lastSeen=data
  if(!obs&&pendingEdit){
  if(data?.ack?.id===pendingEdit.id){
  $('notice').textContent=data.ack.error||'Alteração confirmada pelo painel do Femo0.'
@@ -576,8 +594,13 @@ function watchPanel(){
  }
  display(lastSeen,now,!data&&!!lastSeen)
  }catch{display(lastSeen,Date.now(),true)}
- finally{setTimeout(refresh,obs==='alerta'?850:obs?3000:document.hidden?15000:2000)}
+ finally{
+ loading=false
+ refreshTimer=setTimeout(refresh,obs==='alerta'?850:!obs&&document.hidden?5000:1500)
  }
+ }
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()})
+ window.addEventListener('online',refresh)
  refresh()
 }
 

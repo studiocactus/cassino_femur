@@ -188,3 +188,6 @@ body.testing:after{content:"TESTE";position:fixed;z-index:100;top:2vh;right:2vw;
 section:has(#dashboardNav)>[hidden]{display:none!important}
 #dashboardNav~article #history{max-height:340px;overflow:auto}
 @media(max-width:600px){#dashboardNav a{flex-basis:45%}}
+aside .heading:has(#rankingSync){flex-wrap:wrap;gap:6px 12px;justify-content:space-between}
+#rankingSync{font:600 12px Onest,sans-serif;color:#75f7dd;font-variant-numeric:tabular-nums}
+#rankingSync.warning{color:#ffca79}
