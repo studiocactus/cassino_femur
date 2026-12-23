@@ -45,15 +45,17 @@ function validate(data,month){
  if(data.opening&&!Array.isArray(data.opening))throw Error('Saldo inicial inválido.')
  return mergePlayers({...data,cool:{}})
 }
+const staff=()=>['admin','moderator'].includes(account?.role)
 const activityFeed=[]
 function setupAdmin(readOnly=false){
- if(local||!live||obs)return
+ if(!live||obs)return
  const box=$('admin')
  box.hidden=false
  box.innerHTML=`
  <div class="heading"><h2>Balanço mensal</h2><small id="saved"></small></div>
  <div id="stats"></div>
  <div class="row"><input id="search" placeholder="Buscar participante" aria-label="Buscar participante"><button id="newPlayer">Adicionar</button></div>
+ <p>Escolhas pelo chat · <code>!sorte 7</code> e <code>!azar 13</code></p>
  <div id="people"></div>
  <div class="row"><button id="export">Baixar JSON</button><button id="import">Restaurar JSON</button><input hidden type="file" accept=".json" id="upload"><select aria-label="Arquivos anteriores" id="past" hidden></select></div>
  <p id="notice" role="status"></p>
@@ -87,6 +89,10 @@ function setupAdmin(readOnly=false){
  $('notice').textContent='Placar restaurado.'
  })
  }catch(err){$('notice').textContent='Não foi possível restaurar. '+err.message}
+ }
+ if(local){
+ for(const el of box.querySelectorAll('#newPlayer,.row:has(#export),details+p'))el.remove()
+ return
  }
  const activity=document.createElement('article')
  activity.innerHTML='<h2>Chat ao vivo</h2><p>Somente femo0 · <code>!transferir @origem @destino 7</code><br>Use <b>ultimo</b> no lugar do valor para repassar o último dado do !cass.</p><div id="events">Aguardando !cass no chat de femo0…</div>'
@@ -128,26 +134,81 @@ function adjust(name,current){
  $('notice').textContent='Placar salvo para '+name+'.'
  })
 }
+let pendingEdit=null
+function editPlayer(p,pick){
+ const remote=staff()
+ const dialog=document.createElement('dialog')
+ dialog.id='participantEditor'
+ dialog.innerHTML='<form><h2></h2><label>Pontos<input name="score" type="number" min="0" step="0.5" max="1000000000"></label><label>Sorte<input name="luck" type="number" min="1" max="20"></label><label>Azar<input name="bad" type="number" min="1" max="20"></label><p role="status"></p><div class="row"><button type="button">Cancelar</button><button type="submit">Salvar</button></div></form>'
+ const form=dialog.firstChild,fields=form.elements,msg=form.querySelector('p'),month=latest.month
+ form.querySelector('h2').textContent=p.name
+ fields.score.value=p.score??''
+ fields.score.required=p.score!=null
+ fields.luck.value=pick.luck??''
+ fields.bad.value=pick.bad??''
+ fields.luck.disabled=fields.bad.disabled=account?.role==='admin'
+ msg.textContent=remote?'A alteração será confirmada pelo painel do Fêmur.':'Use números diferentes. Deixe em branco para limpar uma escolha.'
+ form.querySelector('button').onclick=()=>dialog.close()
+ dialog.onclose=()=>dialog.remove()
+ form.onsubmit=async event=>{
+ event.preventDefault()
+ const value=k=>fields[k].value===''?null:fields[k].valueAsNumber
+ const score=value('score'),luck=value('luck'),bad=value('bad')
+ const wasLuck=pick.luck??null,wasBad=pick.bad??null
+ const numbers=account?.role!=='admin'&&(luck!==wasLuck||bad!==wasBad)
+ if(numbers&&luck!=null&&luck===bad){msg.textContent='Sorte e azar precisam ser diferentes.';return}
+ if(score===p.score&&!numbers)return dialog.close()
+ const change={name:p.name,month,expected:p.score,score,numbers,luck,bad,wasLuck,wasBad}
+ const submit=form.querySelector('[type=submit]')
+ submit.disabled=true
+ try{
+ if(remote||local){
+ if(remote&&pendingEdit)throw Error('Aguarde a confirmação do último ajuste.')
+ const r=await fetch(local?'/participant':'/api/auth?action=edit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(change)})
+ const result=await r.json()
+ if(!r.ok)throw Error(result.error||'Não foi possível salvar.')
+ if(remote)pendingEdit={id:result.id,time:Date.now()}
+ }else{
+ if(!owner)throw Error('Edite na aba principal.')
+ openGame().editParticipant(change,Date.now(),'femo0')
+ }
+ $('notice').textContent=remote?'Aguardando confirmação do Fêmur…':'Alteração salva.'
+ dialog.close()
+ }catch(e){msg.textContent=e.message;submit.disabled=false}
+ }
+ document.body.append(dialog);dialog.showModal()
+}
 function people(){
  if(!latest)return
  const query=$('search').value.trim().toLowerCase()
- $('people').replaceChildren(...latest.players.filter(p=>p.name.toLowerCase().includes(query)).map(p=>{
+ const rows=[...latest.players]
+ const registered=new Set(rows.map(p=>'@'+p.name.toLowerCase()))
+ for(const key of Object.keys(latest.picks||{}))if(!registered.has(key)&&key.startsWith('@'))rows.push({name:key.slice(1),score:null})
+ $('people').replaceChildren(...rows.filter(p=>p.name.toLowerCase().includes(query)).map(p=>{
  const row=document.createElement('div')
  row.className='rank'
  row.innerHTML='<b></b><strong></strong><button>Editar</button>'
  row.firstChild.textContent=p.name
- row.children[1].textContent=fmtPoints(p.score)+' pts'
- if(account?.role==='admin')row.lastChild.remove();else row.lastChild.onclick=()=>adjust(p.name,p.score)
+ const pick=latest.picks?.['@'+p.name.toLowerCase()]||{}
+ const numbers=document.createElement('span')
+ numbers.className='numbers'
+ for(const [label,n] of [['Sorte',pick.luck],['Azar',pick.bad]]){
+ const el=document.createElement('span');el.textContent=label+' '+(n??'—');numbers.append(el)
+ }
+ row.children[1].textContent=p.score==null?'Sem pontos':fmtPoints(p.score)+' pts'
+ row.firstChild.after(numbers)
+ row.lastChild.onclick=()=>editPlayer(p,pick)
+ row.lastChild.disabled=staff()&&(p.score==null&&account.role==='admin'||!latest.editable)
  return row
  }))
  if(!$('people').childElementCount)$('people').textContent=query?'Nenhum resultado.':'Aguardando o primeiro participante.'
 }
 function renderAdmin(s){
- if(!owner&&account?.role!=='admin')$('status').textContent='Modo leitura · painel aberto em outra aba'
- const key=JSON.stringify([s.month,s.players,latest.log?.length,latest.log?.at(-1),owner])
+ if(!local&&!owner&&!staff())$('status').textContent='Modo leitura · painel aberto em outra aba'
+ const key=JSON.stringify([s.month,s.players,latest.picks,latest.editable,latest.log?.length,latest.log?.at(-1),owner])
  if(adminKey===key)return
  adminKey=key
- $('saved').textContent=owner?'Local · '+s.month:'Somente leitura'
+ $('saved').textContent=local||owner?'Local · '+s.month:latest.editable?'Equipe · '+s.month:'Somente leitura'
  const log=latest.log||[],rolls=log.filter(e=>e.type==='Dado')
  $('stats').replaceChildren(...[[s.players.length,'Participantes'],[s.players.reduce((n,p)=>n+p.score,0),'Pontos atuais'],[rolls.length,'Rodadas'],[log.filter(e=>e.type==='Ajuste').length,'Ajustes']].map(([n,label])=>{
  const item=document.createElement('div')
@@ -157,14 +218,14 @@ function renderAdmin(s){
  $('moves').replaceChildren(...log.slice().reverse().map(x=>{
  const line=document.createElement('p')
  if(x.type==='Transferência'){
- line.textContent=new Date(x.time).toLocaleString('pt-BR')+' · '+x.name+' → '+x.target+' · '+x.amount+' pts · saldos '+fmtPoints(x.score)+' e '+fmtPoints(x.otherScore)
+ line.textContent=new Date(x.time).toLocaleString('pt-BR')+' · '+(x.actor?x.actor+' • ':'')+x.name+' → '+x.target+' · '+x.amount+' pts · saldos '+fmtPoints(x.score)+' e '+fmtPoints(x.otherScore)
  return line
  }
- line.textContent=new Date(x.time).toLocaleString('pt-BR')+' · '+x.name+' · '+(x.source||x.type)+(x.value?' +'+x.value:'')+(x.target?' com '+x.target:'')+' → '+fmtPoints(x.score)+' pts'
+ line.textContent=new Date(x.time).toLocaleString('pt-BR')+' · '+x.name+' · '+(x.actor?x.actor+' • ':'')+(x.source||x.type)+(x.value?' +'+x.value:'')+(x.target?' com '+x.target:'')+' → '+fmtPoints(x.score)+' pts'
  return line
  }))
  people()
- if(account?.role==='admin')return
+ if(local||staff())return
  archiveKeys=Object.keys(localStorage).filter(k=>k.startsWith(storageKey+'.'))
  $('past').hidden=!archiveKeys.length
  $('past').replaceChildren(new Option('Arquivos',''),...archiveKeys.map(k=>new Option(k.slice(storageKey.length+1),k)))
@@ -201,12 +262,22 @@ function launchPanel(){
  }
  }
  if(obs&&hosted)return watchPanel()
- if(account?.role==='admin')return watchPanel()
+ if(staff())return watchPanel()
  if(!obs)setupSources()
  setupAdmin()
  poll()
 }
 async function enter(){
+ if(obs&&new URLSearchParams(location.search).has('previa')){
+ document.body.classList.remove('locked')
+ document.body.classList.add('preview')
+ const example=createGame(()=>null,()=>{},(a,b)=>b?17:0)
+ const now=Date.now()
+ example.play({name:'Guay',sub:true,mode:'Trinca'},now)
+ const refresh=()=>render({...example.state(Date.now()),interval:60,duration:Math.min(45,Math.max(4,+new URLSearchParams(location.search).get('duracao')||8))})
+ refresh();setInterval(refresh,250)
+ return
+ }
  if(!hosted)return launchPanel()
  if(obs){
  document.body.classList.add('quiet')
@@ -219,8 +290,8 @@ async function enter(){
  try{
  account=await checkAccount()
  if(!account||error){
- gate('Acesse o painel',({canal:'Use femo0 para o canal ou Thenees no acesso do administrador.',autorizacao:'A autorização não foi concluída. Tente de novo.',sessao:'Sua sessão terminou. Entre novamente.'})[error]||'Entre como femo0 para conectar o chat ou como Thenees para acompanhar a live.')
- $('login').hidden=false; $('adminLogin').hidden=false
+ gate('Acesse o painel',({canal:'Confira a conta da Twitch e o acesso escolhido. A moderação exige o cargo no canal femo0.',autorizacao:'A autorização não foi concluída. Tente de novo.',sessao:'Sua sessão terminou. Entre novamente.'})[error]||'Escolha o acesso do canal, do administrador ou da moderação e entre com a Twitch.')
+ $('login').hidden=false; $('adminLogin').hidden=false; $('modLogin').hidden=false
  return
  }
  window.addEventListener('storage',e=>{if(e.key==='femur.logout')location.replace('/')})
@@ -232,7 +303,7 @@ async function enter(){
  account=updated;showAccount()
  }catch{$('onAir').textContent='Sem atualização'}
  },60000)
- if(account.role==='admin'||obs)return launchPanel()
+ if(staff()||obs)return launchPanel()
  const existing=openGame().snapshot()
  const base=account.opening
  if(base&&base.month===existing.month&&!existing.players.length&&!existing.queue.length&&!existing.log?.length&&!existing.history.length){
@@ -260,19 +331,28 @@ window.addEventListener('DOMContentLoaded',enter)
 function startSharing(){
  const note=document.createElement('p')
  $('admin').append(note)
- let previousKey='',last=0
+ let previousKey='',last=0,ack=null
  async function share(){
  try{
  if(!owner||!latest)return
  const e=latest.queue[0]
- const data={...timing(),log:latest.log||[],activity:activityFeed,month:latest.month,players:latest.players,history:latest.history,pending:Math.max(0,latest.queue.length-1),connected:!!channel?.connected,event:e&&{...e,value:e.total==null?null:e.value}}
+ const data={...timing(),editable:true,ack,picks:latest.picks,log:latest.log||[],activity:activityFeed,month:latest.month,players:latest.players,history:latest.history,pending:Math.max(0,latest.queue.length-1),connected:!!channel?.connected,event:e&&{...e,value:e.total==null?null:e.value}}
  const key=JSON.stringify(data)
- if(key===previousKey&&Date.now()-last<30000)return
+ if(key===previousKey&&Date.now()-last<5000)return
  const r=await fetch('/api/auth?action=mirror',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,event:e&&{...data.event,age:Date.now()-e.start}}),signal:AbortSignal.timeout(8000)})
  if(r.status===401)return location.replace('/?erro=sessao')
  if(!r.ok)throw Error()
  previousKey=key;last=Date.now()
- note.textContent='Placar compartilhado com Thenees · '+new Date().toLocaleTimeString('pt-BR')
+ const {edit}=await r.json()
+ if(edit&&edit.id!==ack?.id){
+ try{
+ const game=openGame()
+ game.editParticipant(edit,Date.now(),edit.actor)
+ latest=game.snapshot()
+ ack={id:edit.id}
+ }catch(err){ack={id:edit.id,error:err.message}}
+ }
+ note.textContent='Placar compartilhado com a equipe · '+new Date().toLocaleTimeString('pt-BR')
  }catch{note.textContent='Compartilhamento temporariamente indisponível. O placar local continua ativo.'}
  finally{setTimeout(share,500)}
  }
@@ -283,7 +363,7 @@ function watchPanel(){
  if(!obs){
  setupAdmin(true)
  $('admin').prepend(info)
- $('tag').textContent='ADMINISTRADOR   /   FEMO0'
+ $('tag').textContent=account.role==='moderator'?'MODERAÇÃO   /   FEMO0':'ADMINISTRADOR   /   FEMO0'
  document.querySelector('section .heading h1').textContent='Monitor da live'
  }
  let lastSeen=null
@@ -300,7 +380,7 @@ function watchPanel(){
  const icons=[0,1,2,3,4].map(n=>'art/'+n+'.png')
  data.icons=icons
  if(saved&&saved.event)data.event={...saved.event,age:now-saved.event.start}
- if(offline||!saved||now-data.at>45000){data.event=null;data.pending=0}
+ if(offline||!saved||now-data.at>45000){data.event=null;data.pending=0;data.editable=false}
  if(obs){render({...data,history:[]});return}
  latest=data
  render(data)
@@ -322,7 +402,7 @@ function watchPanel(){
  $('history').textContent='O fechamento contém os saldos finais.'
  info.textContent=summary+' · Somente leitura. O placar ao vivo aparece quando o painel do Fêmur se conecta.'
  }else{
- info.textContent='Somente leitura · '+summary+' · atualizado em '+new Date(data.at).toLocaleString('pt-BR')
+ info.textContent=(data.editable?'Equipe · ':'Somente leitura · ')+summary+' · atualizado em '+new Date(data.at).toLocaleString('pt-BR')
  if(offline||now-data.at>45000)$('status').textContent='Último placar recebido · sem atualização'
  }
  if(offline&& !saved)info.textContent+=' Conexão ao vivo indisponível.'
@@ -335,6 +415,15 @@ function watchPanel(){
  if(!r.ok)throw Error()
  const {data,now}=await r.json()
  if(data)lastSeen=data
+ if(!obs&&pendingEdit){
+ if(data?.ack?.id===pendingEdit.id){
+ $('notice').textContent=data.ack.error||'Alteração confirmada pelo painel do Fêmur.'
+ pendingEdit=null
+ }else if(Date.now()-pendingEdit.time>35000){
+ $('notice').textContent='Sem confirmação. Confira o saldo antes de tentar de novo.'
+ pendingEdit=null
+ }
+ }
  display(lastSeen,now,!data&&!!lastSeen)
  }catch{display(lastSeen,Date.now(),true)}
  finally{setTimeout(refresh,obs==='alerta'?850:obs?3000:document.hidden?15000:2000)}
@@ -371,7 +460,29 @@ function setupSources(){
  try{await navigator.clipboard.writeText(url.href);note.textContent='Link copiado · '+label}
  catch{prompt('Copie o endereço da fonte',url.href)}
  }
- line.append(a,button);links.append(line)
+ const preview=document.createElement('button')
+ preview.textContent='Prévia'
+ a.onclick=e=>{e.preventDefault();preview.click()}
+ preview.onclick=()=>{
+ const dialog=document.createElement('dialog')
+ dialog.id='previewDialog'
+ const close=document.createElement('button')
+ close.textContent='Fechar ×'
+ close.onclick=()=>dialog.close()
+ const title=document.createElement('strong')
+ title.textContent=label+' · Exemplo'
+ const frame=document.createElement('iframe')
+ frame.title=label
+ frame.src=location.pathname+'?obs='+id+'&previa&duracao='+timing().duration
+ const replay=document.createElement('button')
+ replay.textContent='Repetir'
+ replay.onclick=()=>frame.src=frame.src
+ dialog.append(title,close,replay,frame)
+ document.body.append(dialog)
+ dialog.onclose=()=>dialog.remove()
+ dialog.showModal()
+ }
+ line.append(a,preview,button);links.append(line)
  }
  }
  for(const id of ['minutes','duration'])$(id).onchange=()=>{

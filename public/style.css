@@ -69,8 +69,8 @@ body,button,input,select,header,small,#status,#points,.place strong,#brand h1,#p
 #entryCard{grid-template-columns:1.08fr 1fr}
 .cover{background:#110a26 url(entrada.png) center/cover no-repeat;min-height:0;aspect-ratio:1;width:100%;height:100%}
 .intro{padding:clamp(25px,3.5vw,44px)}
-#adminLogin{display:flex;align-items:center;justify-content:center;gap:12px;border:1px solid #544973;background:#241f39;color:#efeaff;border-radius:12px;min-height:52px;font-weight:650;font-size:15px;margin:12px 0 0}
-#adminLogin:hover{background:#332a51}
+:is(#adminLogin,#modLogin){display:flex;align-items:center;justify-content:center;gap:12px;border:1px solid #544973;background:#241f39;color:#efeaff;border-radius:12px;min-height:52px;font-weight:650;font-size:15px;margin:12px 0 0}
+:is(#adminLogin,#modLogin):hover{background:#332a51}
 #watch{color:#d7cfea;line-height:1.6}
 #watch strong{color:#76f6de}
 @media(max-width:760px){.cover{aspect-ratio:1.78;height:auto;background-image:url(capa.png)}}
@@ -107,3 +107,23 @@ header strong{letter-spacing:-.5px;font-weight:900}
 #die{filter:drop-shadow(0 .6cqw .5cqw #06021799)}
 #alert>div{min-width:0}
 @media(max-width:680px){#profile{padding-left:0;border:0}#status{order:3;width:100%;text-align:center}}
+
+#previewDialog,#participantEditor{background:#171528;color:#faf9ff;border:1px solid #55447c;border-radius:18px;padding:20px;width:min(1100px,94vw)}
+dialog::backdrop{background:#040311cc}
+#previewDialog iframe{display:block;border:0;aspect-ratio:16/9;width:100%;margin-top:16px;border-radius:12px;background:repeating-conic-gradient(#282737 0 25%,#302e42 0 50%) 0 0/28px 28px}
+#previewDialog button{float:right}
+#previewDialog strong{line-height:40px}
+#links{grid-template-columns:repeat(auto-fit,minmax(min(100%,355px),1fr))}
+#links button+button{margin-left:0}
+#links>div{gap:8px}
+#participantEditor{width:min(410px,94vw)}
+#participantEditor label{justify-content:space-between;margin:14px 0}
+#participantEditor input{width:132px}
+#people .numbers{display:flex;gap:12px;font-size:12px;color:#c6b7ff}
+#people .numbers span:first-child{color:#77f1cb}
+#people .numbers span:last-child{color:#ffacbc}
+#people .rank{flex-wrap:wrap}
+#people .rank b{flex:1;min-width:80px}
+.preview.ranking #board{zoom:min(1,calc(100vh / 880px))}
+
+#previewDialog button{margin-left:8px}

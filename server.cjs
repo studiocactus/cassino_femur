@@ -28,7 +28,12 @@ const server=http.createServer(async(req,res)=>{
  let body='';for await(const chunk of req){body+=chunk;if(body.length>1024)throw Error()}
  game.state(Date.now());return res.end(JSON.stringify(game.play(JSON.parse(body),Date.now())))
  }
- if(url==='/live')return res.end(JSON.stringify({...live.state(now),connected:chat.connected,pix:pix.state,activity}))
+ if(url==='/participant'&&req.method==='POST'&&req.headers.host==='127.0.0.1:4174'&&req.headers.origin==='http://127.0.0.1:4174'&&req.headers['content-type']==='application/json'){
+ let body='';for await(const chunk of req){body+=chunk;if(body.length>2048)throw Error()}
+ try{live.editParticipant(JSON.parse(body),Date.now(),'Painel local');return res.end('{"ok":true}')}
+ catch(e){res.writeHead(409);return res.end(JSON.stringify({error:e.message}))}
+ }
+ if(url==='/live')return res.end(JSON.stringify({...live.state(now),picks:live.snapshot().picks,log:live.snapshot().log,connected:chat.connected,pix:pix.state,activity}))
  if(url!=='/state')throw Error()
  res.end(JSON.stringify(game.state(now)))
  }catch{res.writeHead(400);res.end('{}')}

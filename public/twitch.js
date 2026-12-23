@@ -15,20 +15,26 @@ function listener(win,command=()=>{},report=()=>{}){
  const tags=Object.fromEntries(m[1].split(';').map(x=>x.split('=')))
  if(!tags.id||seen.has(tags.id)||tags['source-room-id']&&tags['source-room-id']!==tags['room-id'])return
  const sender=m[2].toLowerCase(),body=m[3].trim()
- if(sender!=='streamelements'&&!/^!(cass$|transferir\s|sorte\s|alvo\s)/i.test(body))return
+ if(sender!=='streamelements'&&!/^!(cass$|transferir\s|pontos\s|numeros\s|sorte\s|azar\s|alvo\s)/i.test(body))return
  for(const map of [seen,pending])for(const [k,v] of map)if(now-v.time>300000)map.delete(k)
  seen.set(tags.id,{time:now})
  if(sender!=='streamelements'){
- if(/^!transferir\s/i.test(body)){
+ if(/^!(transferir|pontos|numeros)\s/i.test(body)){
  const owner=sender==='femo0'&&tags['user-id']&&tags['user-id']===tags['room-id']&&/(^|,)broadcaster\/1(,|$)/.test(tags.badges||'')
- if(!owner)return
- const message=command(sender,body,now,{owner:true,id:tags.id})
+ const moderator=!!tags['user-id']&&!!tags['room-id']&&/(^|,)moderator\/1(,|$)/.test(tags.badges||'')
+ if(!owner&&!moderator)return
+ const message=command(sender,body,now,{owner,moderator,id:tags.id})
  if(message)report(sender,message)
  return
  }
- if(!['0','1'].includes(tags.subscriber)&&!tags.badges)return
  const sub=tags.subscriber==='1'||/(^|,)(subscriber|founder)\//.test(tags.badges||'')
- if(body.toLowerCase()!=='!cass'){if(sub)command(sender,body,now);return}
+ if(/^!(sorte|azar)\s/i.test(body)){
+ const result=command(sender,body,now,{sub})
+ if(result)report(sender,result)
+ return
+ }
+ if(!['0','1'].includes(tags.subscriber)&&!tags.badges)return
+ if(body.toLowerCase()!=='!cass'){command(sender,body,now);return}
  report(sender,"!cass · "+(sub?"Sub":"Sem sub"))
  pending.set(sender,{time:now,sub})
  return

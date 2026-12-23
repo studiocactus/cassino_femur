@@ -54,10 +54,7 @@ function findPlayer(name){
  return candidates.length===1?candidates[0]:undefined
 }
 function save(){write(JSON.stringify(db))}
-function special(now){
- const [y,m,d]=new Date(now).toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'}).split('-').map(Number)
- return d>new Date(Date.UTC(y,m,0)).getUTCDate()-7
-}
+
 function transfer(body,now,id){
  const parts=body.match(/^!transferir\s+@?(\w{1,25})\s+@?(\w{1,25})\s+([1-9]\d{0,8}|[uú]ltimo)$/iu)
  if(!parts)return 'Use !transferir @origem @destino 7 ou ultimo'
@@ -83,23 +80,74 @@ function transfer(body,now,id){
  save()
  return from.name+' → '+to.name+' · '+amount+' pts transferidos'
 }
+function participantKey(name){
+ return '@'+(findPlayer(name)?.name||name).toLowerCase()
+}
+function editParticipant(change,now,actor){
+ tick(now)
+ const {name,month,expected,score,luck,bad,id}=change
+ if(month!==db.month||typeof name!=='string'||!name.trim())throw Error('Participante inválido.')
+ const p=findPlayer(name)
+ const key=participantKey(name)
+ const old=db.picks?.[key]||{}
+ if(id&&db.log?.some(x=>x.editId===id))return
+ if((p?.score??null)!==expected||(!p&&!db.picks?.[key]))throw Error('Saldo alterado. Confira e tente de novo.')
+ if(score!=null&&(!Number.isSafeInteger(score*2)||score<0||score>1e9))throw Error('Use pontos inteiros ou meios pontos.')
+ if(change.numbers){
+ if((old.luck??null)!==change.wasLuck||(old.bad??null)!==change.wasBad)throw Error('Números alterados. Confira e tente de novo.')
+ if(![luck,bad].every(n=>n===null||Number.isInteger(n)&&n>=1&&n<=20)||luck!==null&&luck===bad)throw Error('Escolha números diferentes entre 1 e 20.')
+ }
+ if(!p&&score===null&&!change.numbers)throw Error('Sem alteração.')
+ const log=db.log??=[]
+ if(score!=null&&score!==p?.score){
+ if(p)p.score=score
+ else db.players.push({name,score,icon:0})
+ db.players.sort((a,b)=>b.score-a.score)
+ log.push({time:now,name:p?.name||name,type:'Ajuste',actor,score,previous:expected,editId:id})
+ }
+ if(change.numbers){
+ db.picks??={}
+ if(luck==null&&bad==null)delete db.picks[key]
+ else db.picks[key]={luck,bad}
+ log.push({time:now,name:p?.name||name,type:'Números',actor,score:score??p?.score??0,source:'Sorte '+(luck??'—')+' · Azar '+(bad??'—'),editId:id})
+ }
+ save()
+}
 function command(name,body,now,auth){
  tick(now)
  if(/^!transferir\s/i.test(body)){
  if(live&&name==='femo0'&&auth?.owner&&auth.id)return transfer(body,now,auth.id)
  return
  }
- if(!special(now))return
- const key='@'+name.toLowerCase()
- db.picks??={}
- const pick=body.match(/^!sorte\s+(\d{1,2})\s+(\d{1,2})$/i)
- if(pick&&!db.picks[key]){
- const luck=Number(pick[1]),bad=Number(pick[2])
- if(luck!==bad&&Math.min(luck,bad)>0&&Math.max(luck,bad)<=20){
- db.picks[key]={luck,bad};save()
+ if(/^!(pontos|numeros)\s/i.test(body)){
+ if(!live||!auth?.id||!(auth.moderator||auth.owner&&name==='femo0'))return
+ const match=body.match(/^!(pontos|numeros)\s+@?(\w{1,25})\s+(\d{1,9}(?:[,.][05])?)(?:\s+(\d{1,2}))?$/i)
+ if(!match)return 'Use !pontos @login 40 ou !numeros @login 7 3'
+ const p=findPlayer(match[2]),old=db.picks?.[participantKey(match[2])]
+ const numbers=match[1].toLowerCase()==='numeros'
+ if(!p&&!(numbers&&old))return 'Participante não encontrado.'
+ if(numbers!==!!match[4])return 'Confira a quantidade de números.'
+ if(db.log?.some(x=>x.editId===auth.id))return
+ const value=Number(match[3].replace(',','.'))
+ try{
+ editParticipant({name:p?.name||match[2],month:db.month,expected:p?.score??null,score:numbers?p?.score??null:value,numbers,luck:value,bad:Number(match[4]),wasLuck:old?.luck??null,wasBad:old?.bad??null,id:auth.id},now,name)
+ return 'Alteração salva para '+match[2]
+ }catch(e){return e.message}
  }
- return
+ const key=participantKey(name)
+ const pick=body.match(/^!(sorte|azar)\s+(\d{1,2})(?:\s+(\d{1,2}))?$/i)
+ if(pick){
+ const old=db.picks?.[key]||{},isLuck=pick[1].toLowerCase()==='sorte'
+ if(!isLuck&&pick[3])return
+ const luck=isLuck?+pick[2]:old.luck??null,bad=!isLuck?+pick[2]:pick[3]?+pick[3]:old.bad??null
+ const max=auth?.sub===false?10:20
+ if([+pick[2],...(pick[3]?[+pick[3]]:[])].some(n=>n<1||n>max)||luck===bad)return 'Escolha números diferentes entre 1 e '+max+'.'
+ if((old.luck!=null&&old.luck!==luck)||(old.bad!=null&&old.bad!==bad))return 'Número já escolhido. Peça a correção à moderação.'
+ ;(db.picks??={})[key]={luck,bad}
+ save()
+ return 'Sorte '+(luck??'—')+' · Azar '+(bad??'—')
  }
+
  const target=body.match(/^!alvo\s+@?(\w{1,25})$/i)
  const prize=db.prizes?.find(x=>x.key===key&&x.until>=now)
  if(!target||!prize)return
@@ -123,10 +171,11 @@ function applySpecial(e,p){
  if(!last)return
  const amount=Math.floor(p.score/4)
  p.score-=amount;last.score+=amount
+ ;(db.log??=[]).push({time:e.start+3500,type:'Transferência',actor:'Azar',name:p.name,target:last.name,amount,score:p.score,otherScore:last.score})
  e.effect='Azar! '+amount+' pts para '+last.name
  }else if(e.value===e.pick.luck){
  db.prizes=(db.prizes||[]).filter(x=>x.until>=e.start+3500)
- db.prizes.push({key:'@'+e.name.toLowerCase(),until:e.start+123500,flash:e.flash})
+ db.prizes.push({key:participantKey(e.name),until:e.start+123500,flash:e.flash})
  e.effect=(e.flash?'Troca':'Sorte')+'! !alvo @login em 2 min'
  }
 }
@@ -179,7 +228,7 @@ function play({name,sub,mode,amount,receipt,flash=false},now){
  }
  }
  const sides=paid?amount:sub?20:10
- const pick=!paid&&sub&&special(now)?db.picks?.[key]:undefined
+ const pick=!paid?db.picks?.[participantKey(name)]:undefined
  db.queue.push({name,icons,sides,pick,flash,value:r(1,sides+1),source:mode==='Subs'?amount+' subs presenteados':paid?'LivePix • R$ '+amount:sub?'!cass • Sub':'!cass • Sem sub',start:Math.max(now,(db.queue.at(-1)?.start||0)+8700)})
  save();return {icons:paid?null:icons,msg:db.queue.length>1?'Na fila • posição '+db.queue.length:'Rodada iniciada'}
 }
@@ -195,7 +244,7 @@ function adjust(name,score,expected,now){
  db.players.sort((a,b)=>b.score-a.score)
  save()
 }
-return {play,save,command,adjust,snapshot:()=>db,state(now){
+return {play,save,command,adjust,editParticipant,snapshot:()=>db,state(now){
 tick(now)
 const e=db.queue[0]
 return {icons,players:db.players,history:db.history,month:db.month,pending:Math.max(0,db.queue.length-1),event:e&&{...e,age:now-e.start,value:e.total!=null?e.value:null}}

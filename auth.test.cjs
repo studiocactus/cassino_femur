@@ -108,3 +108,85 @@ test('Meio ponto sobrevive à importação, espelhamento e próxima rodada',()=>
  assert.equal(snapshot(state).event.total,37.5)
  assert.equal(JSON.parse(db).players.length,1)
 })
+
+test('Sorte e azar separados, D10 no início do mês e correções por cargo',()=>{
+ const create=require('./public/game.js')
+ const game=create(()=>null,()=>{},(a,b)=>b?8:0,true)
+ const t=Date.parse('2026-12-03T15:00:00Z')
+ const read=listener(game.play,game.command)
+ const send=(id,user,text,badge='')=>read('@id='+id+';user-id=123;room-id=99;subscriber=0;badges='+badge+' :'+user+'!u@host PRIVMSG #femo0 :'+text,t)
+ send(1,'ana','!azar 8')
+ send(2,'ana','!sorte 8')
+ send(3,'ana','!sorte 11')
+ assert.deepEqual(game.snapshot().picks['@ana'],{luck:null,bad:8})
+ send(4,'ana','!sorte 3')
+ assert.equal(game.snapshot().players.length,0)
+ game.adjust('Ana',32,null,t)
+ game.adjust('Bia',2,null,t)
+ send(5,'x','!pontos @ana 500')
+ send(6,'x','!numeros @ana 2 5')
+ assert.equal(game.snapshot().players[0].score,32)
+ game.play({name:'ana',sub:false,mode:'Trinca'},t)
+ assert.deepEqual(game.state(t+4000).players.map(p=>p.score),[30,12])
+ send(7,'mod','!pontos @ana 31,5','moderator/1')
+ send(8,'mod','!numeros @ana 8 4','moderator/1')
+ assert.equal(game.snapshot().players[0].score,31.5)
+ assert.deepEqual(game.snapshot().picks['@ana'],{luck:8,bad:4})
+ game.play({name:'ana',sub:false,mode:'Trinca'},t+10000)
+ read('@id=9;subscriber=0;badges= :ana!u@host PRIVMSG #femo0 :!alvo @bia',t+15000)
+ assert.deepEqual(game.state(t+16000).players.map(p=>p.score),[45.5,6])
+})
+test('Edição remota confirmada pelo canal, sem sobrescrever saldos alterados',async()=>{
+ const {mirror}=require('./lib/mirror.cjs')
+ const cache=new Map()
+ const call=async(role,action,body)=>{
+ const response=res()
+ await mirror({method:'POST',query:{action},body},response,{role,login:'mod'},JSON.stringify,JSON.parse,cache)
+ return response
+ }
+ const g=require('./public/game.js')(()=>null,()=>{},()=>0,true)
+ const t=Date.now()
+ g.adjust('Ana',18,null,t)
+ const share=ack=>call('channel','mirror',{...g.snapshot(),editable:true,ack})
+ await share()
+ const edit={month:g.snapshot().month,name:'Ana',expected:18,score:18.5}
+ assert.equal((await call('overlay','edit',edit)).code,403)
+ assert.equal((await call('admin','edit',{...edit,numbers:true})).code,403)
+ const {id}=(await call('admin','edit',edit)).body
+ assert.ok(id)
+ const update=(await share()).body.edit
+ assert.equal(update.id,id)
+ g.editParticipant(update,t,update.actor)
+ assert.equal(g.snapshot().players[0].score,18.5)
+ assert.equal((await share({id})).body.edit,null)
+ assert.equal((await call('admin','edit',edit)).code,409)
+ const mod={...edit,expected:18.5,numbers:true,luck:3,bad:9,wasLuck:null,wasBad:null}
+ assert.ok((await call('moderator','edit',mod)).body.id)
+ const patch=(await share({id})).body.edit
+ g.editParticipant(patch,t,patch.actor)
+ assert.equal(g.snapshot().picks['@ana'].bad,9)
+ assert.throws(()=>g.editParticipant({...edit,id:'other'},t,'admin'))
+})
+test('Login de moderação exige o canal femo0 e revalida o cargo na edição',async t=>{
+ let allowed=false
+ t.mock.method(global,'fetch',async url=>{
+ if(url.endsWith('/token'))return Response.json({access_token:'mock'})
+ if(url.endsWith('/validate'))return Response.json({client_id:'test',login:'mod',user_id:'24',scopes:['user:read:moderated_channels'],expires_in:3600})
+ if(url.includes('moderation/channels?'))return Response.json({data:[{broadcaster_id:allowed?'1428338356':'77'}]})
+ throw Error('unexpected')
+ })
+ const r=res()
+ await auth({method:'GET',query:{action:'login',role:'moderator'}},r)
+ const state=new URL(r.headers.Location).searchParams.get('state')
+ const req={query:{state,code:'mock'},headers:{cookie:'__Host-oauth='+state}}
+ await callback(req,r)
+ assert.equal(r.headers.Location,'/?erro=canal')
+ allowed=true
+ await callback(req,r)
+ assert.equal(r.headers.Location,'/')
+ const cookie=r.headers['Set-Cookie'][0].split(';')[0]
+ allowed=false
+ const denied=res()
+ await auth({method:'POST',headers:{cookie,origin:'https://cassinofemur.vercel.app'},query:{action:'edit'}},denied)
+ assert.equal(denied.code,401)
+})
