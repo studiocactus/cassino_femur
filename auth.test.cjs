@@ -100,6 +100,43 @@ test('Recuperação confirmada exige o histórico correto e respeita recibos e r
  assert.equal(load().restoreConfirmedJackpot(item,now+10000),undefined)
  }
 })
+test('Excluir Pix preserva recibos, rejeita saldo alterado, fila e contas Twitch',async()=>{
+ const create=require('./public/game.js'),{mirror}=require('./lib/mirror.cjs')
+ const cache=new Map(),now=Date.now(),name='Pix · Visitante'
+ let raw
+ const load=()=>create(()=>raw,data=>raw=data,()=>1,true)
+ const game=load(),db=game.snapshot()
+ db.players=[{name,score:0},{name:'canal',score:8}]
+ db.receipts=['pix-unico']
+ const change={name,month:db.month,expected:0,removePix:true,wasAlias:''}
+ assert.throws(()=>game.editParticipant({...change,name:'canal',expected:8},now,'admin'))
+ assert.throws(()=>game.editParticipant({...change,expected:4},now,'admin'))
+ db.queue.push({name,start:now})
+ assert.throws(()=>game.editParticipant(change,now,'admin'))
+ db.queue=[]
+ const request=async(role,action,body)=>{
+ const r=res()
+ await mirror({method:'POST',query:{action},body},r,{role,login:'mod'},JSON.stringify,JSON.parse,cache)
+ return r
+ }
+ const state={...db,editable:true}
+ await request('channel','mirror',state)
+ assert.equal((await request('admin','edit',change)).code,409)
+ state.canRemovePix=true
+ await request('channel','mirror',state)
+ assert.equal((await request('admin','edit',{...change,name:'canal',expected:8})).code,409)
+ const id=(await request('moderator','edit',change)).body.id
+ const edit=(await request('channel','mirror',state)).body.edit
+ assert.equal(edit.id,id)
+ game.editParticipant(edit,now,edit.actor)
+ const restored=load()
+ restored.editParticipant(edit,now,edit.actor)
+ restored.play({name:'Visitante',mode:'LivePix',receipt:'pix-unico',amount:4},now)
+ assert.equal(restored.snapshot().queue.length,0)
+ assert.deepEqual(restored.snapshot().players.map(p=>p.name),['canal'])
+ assert.equal(restored.snapshot().log.length,1)
+ assert.equal(restored.snapshot().log[0].actor,'mod')
+})
 test('Trinca e presentes via EventSub',()=>{
  const received=[],win=e=>received.push(e),accept=listener(win)
  const send=(type,event)=>handleTwitchEvent({message_id:'evt'},{subscription:{type},event:{broadcaster_user_id:'42',...event}},accept,win,'42')

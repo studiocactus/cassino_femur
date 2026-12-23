@@ -256,6 +256,25 @@ function editPlayer(p,pick,rename=false){
  }
  document.body.append(dialog);dialog.showModal()
 }
+async function removePix(p,button){
+ const remote=staff(),notice=$('notice')
+ const change={removePix:true,name:p.name,expected:p.score,month:latest.month,wasAlias:p.alias||''}
+ if(!confirm('Excluir “'+p.name+'” da classificação mensal? Serão removidos '+fmtPoints(p.score)+' pontos. O histórico e os recibos serão mantidos.'))return
+ button.disabled=true
+ try{
+ if(remote||local){
+ if(remote&&pendingEdit)throw Error('Aguarde a confirmação do último ajuste.')
+ const r=await fetch(local?'/participant':'/api/auth?action=edit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(change)})
+ const result=await r.json()
+ if(!r.ok)throw Error(result.error||'Não foi possível excluir.')
+ if(remote)pendingEdit={id:result.id,time:Date.now(),removed:p.name}
+ }else{
+ if(!owner)throw Error('Use a aba principal do canal.')
+ openGame().editParticipant(change,Date.now(),'femo0')
+ }
+ notice.textContent=remote?'Aguardando confirmação da exclusão…':p.name+' removido da classificação.'
+ }catch(e){notice.textContent=e.message;button.disabled=false}
+}
 function people(){
  if(!latest)return
  const query=$('search').value.trim().toLowerCase()
@@ -285,6 +304,15 @@ function people(){
  button.disabled=row.lastChild.disabled
  button.onclick=()=>editPlayer(p,pick,true)
  row.lastChild.before(button)
+ if(p.name.startsWith('Pix · ')&&!p.login&&!p.twitchId){
+ const remove=document.createElement('button')
+ remove.className='removePix'
+ remove.textContent='Excluir'
+ remove.setAttribute('aria-label','Excluir '+p.name)
+ remove.disabled=button.disabled
+ remove.onclick=()=>removePix(p,remove)
+ row.append(remove)
+ }
  }
  return row
  }))
@@ -534,6 +562,7 @@ function startSharing(){
  const e=latest.queue[0]
  if(overlayTest&&Date.now()-overlayTest.start>46000)overlayTest=null
  const data={...timing(),test:overlayTest,editable:true,ack,picks:latest.picks,log:latest.log||[],activity:activityFeed,month:latest.month,players:latest.players,history:latest.history,pending:Math.max(0,latest.queue.length-1),connected:!!channel?.connected,event:e&&{...e,value:e.total==null?null:e.value}}
+ data.canRemovePix=true
  const key=JSON.stringify(data)
  if(key===previousKey&&Date.now()-last<5000)return
  const r=await fetch('/api/auth?action=mirror',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,sentAt:Date.now(),test:data.test&&{...data.test,age:Date.now()-data.test.start},event:e&&{...data.event,age:Date.now()-e.start}}),signal:AbortSignal.timeout(8000)})
@@ -633,7 +662,7 @@ function watchPanel(){
  if(data&&(!lastSeen||data.at>=lastSeen.at))lastSeen=data
  if(!obs&&pendingEdit){
  if(data?.ack?.id===pendingEdit.id){
- $('notice').textContent=data.ack.error||'Alteração confirmada pelo painel do Femo0.'
+ $('notice').textContent=data.ack.error||(pendingEdit.removed?pendingEdit.removed+' removido da classificação.':'Alteração confirmada pelo painel do Femo0.')
  pendingEdit=null
  }else if(Date.now()-pendingEdit.time>35000){
  $('notice').textContent='Sem confirmação. Confira o saldo antes de tentar de novo.'

@@ -136,6 +136,17 @@ function editParticipant(change,now,actor){
  const old=db.picks?.[key]||{}
  if(id&&db.log?.some(x=>x.editId===id))return
  if((p?.score??null)!==expected||(!p&&!db.picks?.[key]))throw Error('Saldo alterado. Confira e tente de novo.')
+ if(change.removePix===true){
+ if(!p||p.name!==name||!name.startsWith(pixPrefix)||p.login||p.twitchId||change.wasAlias!==(p.alias||''))throw Error('Somente cadastros Pix sem vínculo podem ser excluídos.')
+ if(db.queue.some(e=>e.name.toLowerCase()===name.toLowerCase()))throw Error('Aguarde o fim da rodada deste participante.')
+ db.players.splice(db.players.indexOf(p),1)
+ if(db.picks)delete db.picks[key]
+ if(db.cool)delete db.cool[key]
+ if(db.prizes)db.prizes=db.prizes.filter(x=>x.key!==key)
+ ;(db.log??=[]).push({time:now,name,type:'Exclusão Pix',source:'Exclusão Pix · saldo anterior '+p.score,actor,previous:p.score,score:0,editId:id})
+ save()
+ return
+ }
  if(score!=null&&(!Number.isSafeInteger(score*2)||score<0||score>1e9))throw Error('Use um saldo válido.')
  if(change.numbers){
  if((old.luck??null)!==change.wasLuck||(old.bad??null)!==change.wasBad)throw Error('Números alterados. Confira e tente de novo.')

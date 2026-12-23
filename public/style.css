@@ -306,3 +306,4 @@ body.remoteHidden main,body.remoteHidden #broadcast{display:none!important}
 #links .sourceSignal[data-ok]+a{margin-top:9px}
 .studio #sources[data-mode=live] #links .sourceSignal+a{margin-top:9px}
 .studio #sources[data-mode=obs] #links a,.studio #sources[data-mode=test] #links a{margin-top:17px}
+#people button.removePix{background:#441d32;border-color:#92445f;color:#ffc0ce}
