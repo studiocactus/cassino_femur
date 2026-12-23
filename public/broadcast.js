@@ -94,36 +94,44 @@ async function fetchPhotos(){
  const response=await fetch('https://cassinofemur.vercel.app/api/profile',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({logins})})
  if(!response.ok)throw Error()
  for(const {login,photo} of await response.json()){
- if(/^https:\/\/static-cdn\.jtvnw\.net\//.test(photo))portraits.set(login,photo)
+ if(/^https:\/\/static-cdn\.jtvnw\.net\//.test(photo)&&!/user-default-pictures|default[-_]profile|404_user/i.test(photo))portraits.set(login.toLowerCase(),photo)
  }
  previous=''
  }catch{setTimeout(()=>{for(const n of logins)portraits.delete(n);previous=''},60000)}
  if(pendingPhotos.size)photoTimer=setTimeout(fetchPhotos,100)
 }
 function decoratePlayer(holder,p){
- const login=p.name.toLowerCase()
+ const login=(p.login||p.name).toLowerCase()
  const ids=login==='femo0'?['broadcaster/1',...(p.badges||[])]:p.badges||[]
  const entries=[...new Set(ids)].map(id=>badgeImages[id]).filter(Array.isArray)
  const photo=portraits.get(login)
  const example=!live||params.has('previa')||document.body.classList.contains('testing')
- if(!entries.length&&!example&&/^\w{1,25}$/.test(login)&&!portraits.has(login)){
+ if(!example&&/^\w{1,25}$/.test(login)&&!portraits.has(login)){
  pendingPhotos.add(login)
  clearTimeout(photoTimer);photoTimer=setTimeout(fetchPhotos,40)
  }
  const initials=()=>{
  holder.classList.add('initials')
  holder.textContent=Array.from(playerLabel(p))[0]?.toUpperCase()||'·'
- holder.title='Sem badge informada pela Twitch'
+ holder.title='Sem foto ou badge disponível na Twitch'
  }
- if(!entries.length&&!photo){initials();return}
- const count=holder.closest('#list')||strip?1:3
- for(const [src,title] of entries.length?entries.slice(0,count):[[photo,'Perfil de '+p.name+' na Twitch']]){
+ const candidates=photo?[[photo,'Perfil de '+p.name+' na Twitch'],...entries]:entries
+ function show(index){
+ if(index>=candidates.length){initials();return}
+ const [src,title]=candidates[index]
  const img=new Image()
  img.alt=title;img.title=title
- img.className=entries.length?'twitchBadge':'twitchPhoto'
- img.onerror=()=>{img.remove();if(!holder.children.length)initials()}
+ img.className=photo&&index===0?'twitchPhoto':'twitchBadge'
+ img.onerror=()=>{
+ if(photo&&index===0&&portraits.get(login)===photo){
+ portraits.set(login,null)
+ setTimeout(()=>{portraits.delete(login);previous=''},60000)
+ }
+ img.remove();show(index+1)
+ }
  img.src=src;holder.append(img)
  }
+ show(0)
 }
 function broadcast(s){
  if(!full&&!strip)return
