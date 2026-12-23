@@ -32,7 +32,7 @@ function download(data){
 }
 function validate(data,month){
  const validName=n=>typeof n==='string'&&/^[\p{L}\d_ .·-]{1,32}$/u.test(n)&&n.trim()
- const validScore=n=>typeof n==="number"&&Number.isSafeInteger(n*2)&&n>=0&&n<1e12
+ const validScore=n=>typeof n==="number"&&Number.isFinite(n)&&n>=0&&n<1e12
  if(data.month!==month)throw Error('Escolha o JSON do mês atual.')
  if(!Array.isArray(data.players)||!data.players.every(p=>validName(p.name)&&validScore(p.score)&&Number.isInteger(p.icon)&&p.icon>=0&&p.icon<=4)||
  new Set(data.players.map(p=>p.name.toLowerCase())).size!==data.players.length||
@@ -134,7 +134,7 @@ function setupAdmin(readOnly=false){
 function adjust(name,current){
  const result=prompt('Novo total de pontos de '+name,current??0)
  if(result===null)return
- if(!/^\d{1,10}([.,][05])?$/.test(result))return $('notice').textContent='Use um valor positivo. Frações arredondam para cima.'
+ if(!/^\d{1,10}([.,]\d+)?$/.test(result))return $('notice').textContent='Use um valor positivo. Frações arredondam para cima.'
  mutation((g,now)=>{
  g.adjust(name,Math.ceil(Number(result.replace(",","."))),current,now)
  $('notice').textContent='Placar salvo para '+name+'.'
@@ -155,7 +155,7 @@ function editPlayer(p,pick){
  fields.luck.value=pick.luck??''
  fields.bad.value=pick.bad??''
  fields.luck.disabled=fields.bad.disabled=account?.role==='admin'
- msg.textContent=remote?'A alteração será confirmada pelo painel do Femo0.':'Use números diferentes. Deixe em branco para limpar uma escolha.'
+ msg.textContent=remote?'A alteração será confirmada pelo painel do Femo0.':'Use números diferentes. Deixe em branco para limpar uma escolha. Pontos fracionados arredondam para cima.'
  form.querySelector('button').onclick=()=>dialog.close()
  dialog.onclose=()=>dialog.remove()
  form.onsubmit=async event=>{
@@ -293,7 +293,9 @@ async function enter(){
  document.body.classList.add('preview')
  const example=createGame(()=>null,()=>{},(a,b)=>b?17:0)
  const now=Date.now()
- example.play({name:'Guay',sub:true,mode:'Trinca'},now)
+ example.play({name:'player_08',sub:true,mode:'Trinca'},now)
+ const examples=['femo0','mod_exemplo','vip_exemplo','dados_da_sorte','joaodebarco','RRioki','ferrzoka','player_08']
+ example.snapshot().players.forEach((p,i)=>p.name=examples[i])
  example.snapshot().players[0].badges=['broadcaster/1']
  example.snapshot().players[1].badges=['moderator/1']
  example.snapshot().players[2].badges=['vip/1']
