@@ -43,8 +43,13 @@ function clearProgram(){
 function routeProgram(s){
  const cue=s.cue
  const remaining=cue?.until-s.cueNow
- if(!cue||remaining<=0||!Number.isFinite(remaining)){
+ if(!cue||remaining<=0||!Number.isFinite(remaining)||!['resumo','stop'].includes(cue.target)){
  if(programId)clearProgram()
+ if(manualRanking&&!(s.test?.target==='resumo'&&s.test.age>=0&&s.test.age<clampDuration(s.test.duration)*1000)){
+ if(lastTest)endSourceTest()
+ $('broadcast').hidden=true
+ return true
+ }
  return false
  }
  if(s.event||cue.target==='stop'||s.cueNow-s.at>45000){
@@ -56,11 +61,6 @@ function routeProgram(s){
  clearProgram()
  programId=cue.start
  programTimer=setTimeout(clearProgram,remaining)
- full=cue.target==='geral'
- strip=cue.target==='resumo'
- document.body.classList.remove('resumo')
- document.body.classList.add(cue.target)
- if(cue.target==='ranking')document.body.classList.add('sideProgram')
  }
  if(full||strip){
  broadcast({...s,simulation:'program-'+programId,simAge:s.cueNow-cue.start,duration:cue.duration})

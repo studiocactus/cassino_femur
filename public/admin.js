@@ -674,10 +674,10 @@ function showDesk(state){
  for(const b of $('sources').querySelectorAll('button[data-target]')){
  const name=b.dataset.target
  if(name==='stop')continue
- const direct=online.includes(name),via=name!=='alerta'&&online.includes('resumo')
- b.dataset.online=direct||via?'yes':'no'
+ const direct=online.includes(name)
+ b.dataset.online=direct?'yes':'no'
  const badge=$('signal-'+name)
- if(badge){badge.textContent=direct?'Conectada':via?'Via Top 3':'Sem sinal';badge.dataset.ok=String(direct||via)}
+ if(badge){badge.textContent=direct?'Conectada':'Sem sinal';badge.dataset.ok=String(direct)}
  }
  label.textContent=!state.ready?(online.includes('legacy')?'Fonte antiga · atualize no OBS':'Nenhuma fonte identificada'):!cue?'Controle conectado':
  state.received!==cue.start?'Aguardando a fonte…':cue.target==='stop'?'Saída recebida':
@@ -691,7 +691,7 @@ function showDesk(state){
 function setupDesk(){
  const box=document.createElement('div')
  box.id='desk'
- box.innerHTML='<div class="heading"><h2>Controle ao vivo</h2><span id="deskState">Consultando fontes…</span></div><p>Use o link privado de cada fonte no OBS. O Top 3 também pode mostrar os outros rankings. A repetição do dado dura 8,5 s e não soma pontos.</p><div class="row"><label>Exibir por <select id="cueTime"><option>8</option><option selected>15</option><option>30</option><option>60</option></select> s</label></div><p id="cueNote" role="status"></p>'
+ box.innerHTML='<div class="heading"><h2>Controle ao vivo</h2><span id="deskState">Consultando fontes…</span></div><p>Use o link privado de cada fonte no OBS. Cada botão controla somente a fonte correspondente. A repetição do dado dura 8,5 s e não soma pontos.</p><div class="row"><label>Exibir por <select id="cueTime"><option>8</option><option selected>15</option><option>30</option><option>60</option></select> s</label></div><p id="cueNote" role="status"></p>'
  $('sources').prepend(box)
  const health=document.createElement('span')
  health.id='alertHealth'
@@ -714,7 +714,6 @@ function setupDesk(){
  const note=$('cueNote')
  const roll=latest?.history?.[0]
  if(target==='alerta'&&!roll){note.textContent='Nenhuma rodada disponível para reprise.';return}
- if(target!=='stop'&&!confirm(target==='alerta'?'Reexibir '+roll.name+' (+'+roll.value+') na live sem somar pontos?':'Exibir '+title+' na live por '+duration+' segundos com a classificação real?'))return
  $('sources').querySelectorAll('button[data-target]').forEach(b=>b.disabled=true)
  note.textContent='Enviando…'
  try{
@@ -761,7 +760,7 @@ function sourceWorkspace(previewOnly){
  button.onclick=()=>{
  root.dataset.mode=key
  for(const b of tabs.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b===button))
- $('linkNote').textContent=key==='obs'?'No OBS, adicione uma fonte de navegador para cada link. Mantenha os links privados.':key==='live'?'Confirme o envio para exibir dados reais. O sinal indica conexão com a fonte, não a visibilidade da cena.':'A prévia usa dados de exemplo. Testar no OBS envia uma simulação à transmissão.'
+ $('linkNote').textContent=key==='obs'?'No OBS, adicione uma fonte de navegador para cada link. Mantenha os links privados.':key==='live'?'Um clique envia o conteúdo à fonte indicada. O sinal confirma a conexão, não a visibilidade da cena.':'A prévia usa dados de exemplo. Testar no OBS envia uma simulação à transmissão.'
  }
  tabs.append(button)
  }
@@ -847,6 +846,7 @@ function setupSources(previewOnly=false){
  }
  button.innerHTML=uiIcon('copy')+'Copiar link do OBS'
  button.className='obsCopy'
+ button.setAttribute('aria-label','Copiar link do OBS · '+label)
  button.hidden=previewOnly
  button.onclick=()=>copy(url.href,'Link da fonte copiado · '+label)
  const sample=document.createElement('button')
@@ -910,11 +910,16 @@ function setupSources(previewOnly=false){
  const liveButton=$('senders')?.querySelector('[data-target="'+id+'"]')
  if(liveButton)actions.append(liveButton)
  actions.append(button)
- if(remote&&['geral','ranking'].includes(id)){
+ if(remote&&['geral','ranking','resumo'].includes(id)){
  const controlled=document.createElement('select')
  controlled.className='obsCopy'
  controlled.setAttribute('aria-label','Exibição de '+label)
- controlled.innerHTML='<option value="1">Sob comando</option><option value="0">Sempre visível</option>'
+ controlled.innerHTML='<option value="1">Sob comando</option><option value="0">'+(id==='resumo'?'Periódico':'Sempre visível')+'</option>'
+ controlled.value=localStorage.getItem('obs.mode.'+id)==='0'?'0':'1'
+ controlled.onchange=()=>{
+ localStorage.setItem('obs.mode.'+id,controlled.value)
+ note.textContent='Copie o novo link de '+label+' e atualize essa fonte no OBS.'
+ }
  button.onclick=()=>{
  const u=new URL(url.href)
  if(controlled.value==='1')u.searchParams.set('controle','1')
