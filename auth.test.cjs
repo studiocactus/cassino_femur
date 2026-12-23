@@ -68,21 +68,6 @@ test('Trincas do chat sem frase fixa, em ordem inversa e com entrega repetida',(
  assert.equal(game.state(now+1305000).players[0].score,40)
  assert.equal(game.snapshot().history.length,2)
 })
-test('Recuperação verifica histórico, fila e recibos após recarregar',()=>{
- const now=Date.now(),create=require('./public/game.js')
- let raw
- const load=()=>create(()=>raw,x=>raw=x,(a,b)=>b?b-1:0,true)
- const g=load()
- g.snapshot().players.push({name:'Thenees',score:38,icon:0})
- const first=now-1500000,second=now-360000
- g.snapshot().log=[{type:'Dado',name:'thenees',source:'!cass • Sub',time:first+3500}]
- assert.equal(g.recoverTrinca('Thenees',first,true,now),undefined)
- assert.ok(g.recoverTrinca('Thenees',second,true,now))
- assert.equal(load().recoverTrinca('Thenees',second,true,now+50),undefined)
- assert.equal(load().state(now+4000).players[0].score,58)
- assert.equal(load().recoverTrinca('Thenees',second,true,now+10000),undefined)
- assert.equal(load().snapshot().players[0].score,58)
-})
 test('Trinca e presentes via EventSub',()=>{
  const received=[],win=e=>received.push(e),accept=listener(win)
  const send=(type,event)=>handleTwitchEvent({message_id:'evt'},{subscription:{type},event:{broadcaster_user_id:'42',...event}},accept,win,'42')
@@ -404,4 +389,22 @@ test('Pix não escolhe entre apelidos iguais e prioriza o login',()=>{
  g.snapshot().players.push({name:'sol',score:3})
  g.play({...event,receipt:'two'},Date.now())
  assert.equal(g.snapshot().queue[1].name,'sol')
+})
+
+test('Top 3 administrativo por oito segundos sem alteração de saldo',async()=>{
+ const {mirror}=require('./lib/mirror.cjs'),cache=new Map()
+ const run=async(role,method,action='mirror',body={})=>{
+ const r=res()
+ await mirror({method,query:{action},body},r,{role},JSON.stringify,JSON.parse,cache)
+ return r
+ }
+ await run('channel','POST','mirror',{month:'2026-12',connected:true,players:[{name:'ana',score:54}],history:[]})
+ assert.equal((await run('moderator','POST','top3')).code,403)
+ const sent=await run('admin','POST','top3')
+ const data=(await run('overlay','GET','overlay')).body.data
+ assert.equal(data.test.target,'resumo')
+ assert.equal(data.test.duration,8)
+ assert.equal(data.players[0].score,54)
+ assert.equal((await run('admin','GET')).body.top3Received,sent.body.start)
+ assert.equal((await run('admin','POST','top3')).code,409)
 })

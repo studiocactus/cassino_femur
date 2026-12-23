@@ -145,16 +145,8 @@ function setupAdmin(readOnly=false){
  return {msg:'Falha ao salvar, tentando novamente'}
  }
  }
- let recovered=false
  setInterval(()=>{
- try{
- flushWins()
- if(!hosted||recovered||!channel?.connected)return
- for(const item of account.recoveries||[]){
- if(openGame().recoverTrinca(item.name,item.at,item.sub,Date.now()))report(item.name,'Trinca recuperada · D'+(item.sub?20:10)+' na fila')
- }
- recovered=true
- }catch{report('Cassino','Não foi possível salvar. Verifique o armazenamento do navegador.')}
+ try{flushWins()}catch{report('Cassino','Falha ao salvar. Verifique o armazenamento do navegador.')}
  },3000)
  const identify=(login,badges)=>{
  const p=latest?.players.find(p=>p.name.toLowerCase()===login)
@@ -610,7 +602,7 @@ function setupSources(previewOnly=false){
  controls.after(hint)
  if(previewOnly){
  $('sources').querySelector('h2').textContent='Simular overlays'
- note.textContent='As simulações usam dados fictícios e não afetam a transmissão.'
+ note.textContent='Simular usa dados fictícios. Somente o botão de envio ao vivo aciona o OBS.'
  $('minutes').parentElement.hidden=true
  }
  let stopTimer
@@ -674,6 +666,23 @@ function setupSources(previewOnly=false){
  trigger.textContent='Testar no OBS'
  trigger.hidden=!canSend
  trigger.onclick=()=>send(id,label)
+ if(previewOnly&&account?.role==='admin'&&id==='resumo'){
+ trigger.hidden=false
+ trigger.textContent='Enviar Top 3 ao vivo · 8 s'
+ trigger.onclick=async()=>{
+ trigger.disabled=true
+ try{
+ const r=await fetch('/api/auth?action=top3',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})
+ if(!r.ok)throw Error()
+ const {start}=await r.json()
+ note.textContent='Teste enviado. Aguardando a fonte…'
+ await new Promise(resolve=>setTimeout(resolve,5000))
+ const status=await fetch('/api/auth?action=mirror',{cache:'no-store'})
+ note.textContent=(await status.json()).top3Received===start?'Teste recebido por uma fonte conectada. Confira a cena no OBS.':'Envio registrado sem confirmação da fonte.'
+ }catch{note.textContent='Não foi possível confirmar o envio. Verifique a conexão e aguarde o fim de outras rodadas.'}
+ finally{setTimeout(()=>trigger.disabled=false,15000)}
+ }
+ }
  const preview=document.createElement('button')
  preview.textContent='Simular'
  if(previewOnly)a.href=testURL()

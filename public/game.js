@@ -284,23 +284,6 @@ function identify(login,badges){
  if(p.name.toLowerCase()!==login)mergePlayers(db,new Map([[p.name.toLowerCase(),login]]))
  save()
 }
-function recoverTrinca(name,at,sub,now){
- if(!live||!Number.isSafeInteger(at)||at>now||typeof sub!=='boolean')return
- tick(now)
- if(new Date(at).toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'}).slice(0,7)!==db.month)return
- const p=findPlayer(name)
- if(!p)return
- const receipt='recovery:'+name.toLowerCase()+':'+at
- if(db.receipts?.includes(receipt))return
- const recorded=[...db.queue,...db.history,...(db.log||[])].some(e=>
- e.source?.startsWith('!cass')&&findPlayer(e.name)===p&&Math.abs((e.originalTime??e.start??e.time)-at)<300000)
- if(recorded){
- ;(db.receipts??=[]).push(receipt)
- save()
- return
- }
- return play({name:p.name,sub,mode:'Trinca',receipt,originalTime:at},now)
-}
 function play({name,sub,mode,amount,receipt,badges,matchLogin=false,flash=false,originalTime},now){
  if(typeof name!=='string'||!/^[\p{L}\d_ .-]{1,25}$/u.test(name)||!name.trim())throw Error()
  name=name.trim()
@@ -352,7 +335,7 @@ function adjust(name,score,expected,now){
  db.players.sort((a,b)=>b.score-a.score)
  save()
 }
-return {play,recoverTrinca,save,command,adjust,identify,editParticipant,snapshot:()=>db,state(now){
+return {play,save,command,adjust,identify,editParticipant,snapshot:()=>db,state(now){
 tick(now)
 const e=db.queue[0]
 return {icons,players:db.players,history:db.history,month:db.month,pending:Math.max(0,db.queue.length-1),event:e&&{...e,age:now-e.start,value:e.total!=null?e.value:null}}

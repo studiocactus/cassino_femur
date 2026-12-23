@@ -79,9 +79,9 @@ function listener(win,command=()=>{},report=()=>{},identify=()=>{}){
  settle(name,entry,reply,now)
  }
 }
-function connect(win,command,report=()=>{},ready,record,identify){
+function connect(win,command,report=()=>{},ready,record,identify,shared){
  const status={connected:false}
- const receive=listener(win,command,report,identify)
+ const receive=shared||listener(win,command,report,identify)
  let retry=2000
  function open(){
  const ws=new WebSocket('wss://irc-ws.chat.twitch.tv:443')
@@ -115,6 +115,11 @@ if(typeof module!=='undefined')module.exports={connect,listener}
 function startEvents(win,command,report,identify){
  const state={connected:false}
  const accept=listener(win,command,report,identify)
+ // Both transports share Twitch message IDs. Only mirror casino chat, never paid events.
+ const backup=connect(win,command,(_,text)=>report('Chat de apoio',text),null,null,identify,line=>{
+ if(/;bits=|@bits=/.test(line))return
+ if(/ PRIVMSG #femo0 :!cass\s*$/i.test(line)||/ :streamelements!\S+ PRIVMSG #femo0 :.*puxou a alavanca/i.test(line))accept(line)
+ })
  let failures=0,active
  function start(url='wss://eventsub.wss.twitch.tv/ws',previous){
  const ws=new WebSocket(url)
@@ -157,7 +162,7 @@ function startEvents(win,command,report,identify){
  }
  }
  start()
- return state
+ return {get connected(){return state.connected||backup.connected},get backupOnly(){return !state.connected&&backup.connected}}
 }
 function handleTwitchEvent(meta,payload,accept,win,id){
  const e=payload.event
