@@ -176,3 +176,10 @@ assert.equal(webGame.state(t+4000).players[1].score,10)
  assert.equal(g.snapshot().queue.at(-1).sides,amount)
  }
 }
+
+for(const loginsMigrated of [undefined,true]){
+ const db={players:[{name:'cofeeMan',score:79}],opening:[{name:'cofeeMan',score:79}],loginsMigrated}
+ create.mergePlayers(db)
+ create.mergePlayers(db)
+ assert.deepEqual(db.players,[{name:'CoffeMan0',score:79}])
+}
