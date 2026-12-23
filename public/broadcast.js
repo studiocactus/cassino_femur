@@ -6,7 +6,7 @@ if(full||strip){
  document.body.classList.add(obs)
  document.body.insertAdjacentHTML('beforeend','<div id="broadcast" hidden><div id="brand"><img src="art/0.png"><div><small id="period"></small><h1>Ranking do !cass</h1></div><strong id="page"></strong></div><div id="leaders"></div><div id="others"></div></div>')
 }
-if(full||strip){
+if(obs!=='alerta'){
  async function loadBadges(){
  try{
  const response=await fetch('https://cassinofemur.vercel.app/api/badges')
@@ -16,6 +16,47 @@ if(full||strip){
  }catch{setTimeout(loadBadges,30000)}
  }
  loadBadges()
+}
+const portraits=new Map(),pendingPhotos=new Set()
+let photoTimer
+async function fetchPhotos(){
+ const logins=Array.from(pendingPhotos).slice(0,100)
+ if(!logins.length)return
+ for(const name of logins){pendingPhotos.delete(name);portraits.set(name,null)}
+ try{
+ const response=await fetch('https://cassinofemur.vercel.app/api/profile',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({logins})})
+ if(!response.ok)throw Error()
+ for(const {login,photo} of await response.json()){
+ if(/^https:\/\/static-cdn\.jtvnw\.net\//.test(photo))portraits.set(login,photo)
+ }
+ previous=''
+ }catch{setTimeout(()=>{for(const n of logins)portraits.delete(n);previous=''},60000)}
+ if(pendingPhotos.size)photoTimer=setTimeout(fetchPhotos,100)
+}
+function decoratePlayer(holder,p){
+ const login=p.name.toLowerCase()
+ const ids=login==='femo0'?['broadcaster/1',...(p.badges||[])]:p.badges||[]
+ const entries=[...new Set(ids)].map(id=>badgeImages[id]).filter(Array.isArray)
+ const photo=portraits.get(login)
+ const example=!live||params.has('previa')
+ if(!entries.length&&!example&&/^\w{1,25}$/.test(login)&&!portraits.has(login)){
+ pendingPhotos.add(login)
+ clearTimeout(photoTimer);photoTimer=setTimeout(fetchPhotos,40)
+ }
+ const initials=()=>{
+ holder.classList.add('initials')
+ holder.textContent=Array.from(p.name)[0]?.toUpperCase()||'·'
+ holder.title='Sem badge informada pela Twitch'
+ }
+ if(!entries.length&&!photo){initials();return}
+ const count=holder.closest('#list')||strip?1:3
+ for(const [src,title] of entries.length?entries.slice(0,count):[[photo,'Perfil de '+p.name+' na Twitch']]){
+ const img=new Image()
+ img.alt=title;img.title=title
+ img.className=entries.length?'twitchBadge':'twitchPhoto'
+ img.onerror=()=>{img.remove();if(!holder.children.length)initials()}
+ img.src=src;holder.append(img)
+ }
 }
 function broadcast(s){
  if(!full&&!strip)return
@@ -48,16 +89,7 @@ function broadcast(s){
  const div=document.createElement('div')
  div.className='slot'
  div.innerHTML='<small>'+(i+1)+'º</small><span class="official"></span><b></b><strong>'+fmtPoints(p.score)+' <em>pts</em></strong>'
- const holder=div.querySelector('.official')
- const badges=p.badges||[]
- for(const id of badges.slice(0,strip?1:3)){
- const entry=badgeImages[id]
- if(!entry)continue
- const img=new Image()
- img.src=entry[0];img.title=img.alt=entry[1]
- img.onerror=()=>img.remove()
- holder.append(img)
- }
+ decoratePlayer(div.querySelector('.official'),p)
  div.querySelector('b').textContent=p.name
  return div
  }

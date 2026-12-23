@@ -2,7 +2,7 @@
 #alert{position:absolute;bottom:4%;left:6%;background:linear-gradient(115deg,#28145a,#120e24 80%);border:1px solid #ad80ff;border-radius:1.6cqw;box-shadow:0 0 2cqw #9736ef70;height:12cqw;width:53cqw;padding:0 2cqw 0 13cqw;font-size:1.65cqw;gap:1cqw}
 #alert[hidden]{display:none}#die{position:absolute;width:16cqw;left:-3cqw;filter:drop-shadow(0 0 1cqw #914aff)}#label{font-size:1.35cqw;color:#64ebff}#who{display:block;font-size:3.4cqw;max-width:24cqw}#points{font:bold italic 5.5cqw Arial;color:#ffe528;margin-left:auto}#detail{color:#e6dff8}
 .row{flex-wrap:wrap}button,input{font:600 14px Segoe UI;background:#272639;border:1px solid #3c3951;color:white;border-radius:9px;padding:11px 15px}button,label{cursor:pointer}button:hover{filter:brightness(1.25);border-color:#a984ff}#name{width:24%;flex:auto;background:#10101c}label{gap:4px;font-size:14px}input{accent-color:#8850ff}#win{background:#ffe536;color:#16121d}#cass{background:#7140dc}#pix{border-top:1px solid #333047;margin-top:16px;padding-top:16px;color:#bfbad3}#pix button{flex:auto;padding:7px}#feedback{letter-spacing:0;text-transform:none;gap:3px}#feedback img{width:24px}
-#board{background:radial-gradient(ellipse 90% 40% at 50% 10%,#452385,transparent),#171724;text-align:center}#podium{display:flex;justify-content:center;align-items:end;gap:6px;margin:65px 0 18px}.place{background:linear-gradient(#463471,#242039);width:32%;border-top:2px solid #ae91ff;border-radius:12px;padding:0 4px 15px}.place img{width:68%;display:block;margin:-34% auto 8px}.place b,.place strong{display:block;margin-top:5px}.place strong{font:bold italic 26px Arial}.p0{padding-bottom:38px;background:linear-gradient(#794e32,#2a2133);border-color:gold}.p0 strong,.p0 small{color:gold}.rank{padding:12px 3px;border-top:1px solid #302e42;color:#aaa6c1}.rank img{width:32px}.rank b,.rank strong{color:white}b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#history{margin-top:16px;color:#bdb7cf}
+#board{background:radial-gradient(ellipse 90% 40% at 50% 10%,#452385,transparent),#171724;text-align:center}#podium{display:flex;justify-content:center;align-items:end;gap:6px;margin:65px 0 18px}.place{background:linear-gradient(#463471,#242039);width:32%;border-top:2px solid #ae91ff;border-radius:12px;padding:0 4px 15px}.place b,.place strong{display:block;margin-top:5px}.place strong{font:bold italic 26px Arial}.p0{padding-bottom:38px;background:linear-gradient(#794e32,#2a2133);border-color:gold}.p0 strong,.p0 small{color:gold}.rank{padding:12px 3px;border-top:1px solid #302e42;color:#aaa6c1}.rank img{width:32px}.rank b,.rank strong{color:white}b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#history{margin-top:16px;color:#bdb7cf}
 body:is(.alerta,.ranking){background:transparent;overflow:hidden}:is(.alerta,.ranking) :is(header,.heading,section article,#tag,#queue),.alerta aside,.ranking section{display:none}:is(.alerta,.ranking) main{display:block;width:100%;margin:0}.alerta #stage{background:none;border:none}.ranking #board{max-width:420px;margin:2vh auto}
 @media(max-width:900px){main{grid-template-columns:1fr}header{font-size:16px}.heading{flex-wrap:wrap}#name{width:50%}#tag,#queue{font-size:9px}}
 :is(.geral,.resumo) :is(header,main){display:none}
@@ -134,3 +134,18 @@ dialog::backdrop{background:#040311cc}
 #period,.signature{text-transform:none}
 
 #participantEditor input[name=login]{width:min(220px,55vw)}
+
+.identity,.official{display:inline-flex;justify-content:center;align-items:center;flex:none;gap:3px}
+.identity{width:30px;height:30px}
+.identity img{display:block;width:100%;height:100%;object-fit:contain}
+.twitchPhoto,.initials{border-radius:50%}
+.initials{background:#332657;color:#dfd3ff;font-size:14px;font-weight:800}
+.official.initials{width:1.5vw;height:1.5vw;font-size:1vw}
+.place .identity{width:66%;aspect-ratio:1;height:auto;margin:-33% auto 9px;position:relative;filter:drop-shadow(0 3px 4px #0c072580)}
+.place .initials{font-size:24px}
+.place .twitchBadge{border-radius:14%;image-rendering:auto}
+.place .twitchPhoto,.place .initials{border:2px solid #bcadff}
+.place.p0 .twitchPhoto,.place.p0 .initials{border-color:#ffe670}
+.place .identity img:not(:first-child){position:absolute;width:38%;height:38%;right:-7%;bottom:0;box-shadow:0 1px 4px #140c2e}
+.place .identity img:nth-child(3){left:-7%}
+#list .identity img{width:28px;height:28px}

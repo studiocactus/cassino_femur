@@ -1,7 +1,7 @@
 const knownLogins=new Map([['vau','wallbavaria'],['joão de barco','joaodebarco'],['ferrrrzoka','ferrzoka'],['riokão','RRioki']])
 // Apply legacy scoreboard labels only to the original opening balance.
 const openingLogins=new Map([
- ['cofeeman','CoffeMan0'],['bluezin','WeirdBlueBox'],['blackzera','blakk_08'],
+ ['paolo','paolo_yohar'],['cofeeman','CoffeMan0'],['bluezin','WeirdBlueBox'],['blackzera','blakk_08'],
  ['guay','guay_16'],['gatããão','Gatomiopia'],['syvam','Syvam_'],['patonyyy','SouPatony'],
  ['paula','paulatani'],['didiiii','didizitas'],['ruivão','ruivowrs'],['cidaaaaa','garotaacida'],['trebitz','trebitz']
 ])
@@ -9,10 +9,13 @@ function playerLogin(name){
  return knownLogins.get(name.toLowerCase())||name
 }
 function mergePlayers(db,aliases=knownLogins){
- if(aliases===knownLogins&&Array.isArray(db.opening)&&db.loginsMigrated!==2){
+ if(aliases===knownLogins&&Array.isArray(db.opening)&&(Number(db.loginsMigrated)||0)<3){
  const labels=new Set(db.opening.map(p=>p.name.toLowerCase()))
- aliases=new Map([...knownLogins,...[...openingLogins].filter(([key])=>labels.has(key)&&(!db.loginsMigrated||key==='cofeeman'))])
- db.loginsMigrated=2
+ const versions=new Map([['cofeeman',2],['paolo',3]])
+ const previous=Number(db.loginsMigrated)||0
+ const changes=[...openingLogins].filter(([key])=>labels.has(key)&&(versions.get(key)||1)>previous)
+ aliases=new Map([...knownLogins,...changes])
+ db.loginsMigrated=3
  }
  const rename=name=>aliases.get(name.toLowerCase())||name
  for(const list of [db.players,db.opening]){

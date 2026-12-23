@@ -12,7 +12,7 @@ module.exports=async function(req,res){
  const lists=await Promise.all(['/global','?broadcaster_id=1428338356'].map(s=>json('https://api.twitch.tv/helix/chat/badges'+s,{headers})))
  const icons={}
  for(const list of lists)for(const set of list.data)for(const version of set.versions){
- icons[set.set_id+'/'+version.id]=[version.image_url_2x,version.title]
+ icons[set.set_id+'/'+version.id]=[version.image_url_4x||version.image_url_2x,version.title]
  }
  res.setHeader('Cache-Control','public, max-age=1800, s-maxage=3600')
  res.json(icons)

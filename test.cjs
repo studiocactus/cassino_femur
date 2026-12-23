@@ -183,3 +183,10 @@ for(const loginsMigrated of [undefined,true]){
  create.mergePlayers(db)
  assert.deepEqual(db.players,[{name:'CoffeMan0',score:79}])
 }
+
+for(const loginsMigrated of [undefined,true,2]){
+ const db={players:[{name:'Paolo',score:4}],opening:[{name:'Paolo',score:4}],loginsMigrated}
+ create.mergePlayers(db)
+ create.mergePlayers(db)
+ assert.deepEqual(db.players,[{name:'paolo_yohar',score:4}])
+}
