@@ -68,6 +68,38 @@ test('Trincas do chat sem frase fixa, em ordem inversa e com entrega repetida',(
  assert.equal(game.state(now+1305000).players[0].score,40)
  assert.equal(game.snapshot().history.length,2)
 })
+test('Jackpot completo do bot sem comando usa categoria recente uma vez',()=>{
+ const won=[],read=listener(e=>won.push(e)),now=Date.now()
+ const msg=(id,name,text)=>read('@id='+id+';subscriber=1 :'+name+'!u@host PRIVMSG #femo0 :'+text,now)
+ const hit='joaodebarco puxou a alavanca e saiu >| GoatEmotey | GoatEmotey | GoatEmotey |< 🎉 PARABÉNS @joaodebarco! Você conseguiu os 3 GoatEmotey e ganhou o jackpot! 🎉'
+ msg(1,'joaodebarco','olá')
+ msg(2,'outro',hit)
+ msg(3,'streamelements',hit.replace('@joaodebarco','@outro'))
+ assert.equal(won.length,0)
+ msg(4,'streamelements',hit)
+ msg(5,'streamelements',hit)
+ assert.equal(won.length,1)
+ assert.equal(won[0].sub,true)
+})
+test('Recuperação confirmada exige o histórico correto e respeita recibos e rodadas existentes',()=>{
+ const now=Date.now(),create=require('./public/game.js')
+ for(const existing of [true,false]){
+ let raw
+ const load=()=>create(()=>raw,s=>raw=s,(a,b)=>b?b-1:0,true)
+ const game=load(),db=game.snapshot()
+ db.players=[{name:'joaodebarco',score:154}]
+ const item={name:'joaodebarco',month:db.month,at:now-600000,until:now+60000,receipt:'unique',anchor:'ferrzoka',anchorValue:9,anchorTime:now-1500000}
+ assert.equal(game.restoreConfirmedJackpot(item,now),undefined)
+ db.log=[{name:'ferrzoka',time:item.anchorTime,type:'Dado',value:9}]
+ if(existing)db.log.push({name:item.name,source:'!cass • Sub',time:item.at+1000,type:'Dado',value:5})
+ game.save()
+ game.restoreConfirmedJackpot(item,now)
+ load().restoreConfirmedJackpot(item,now+100)
+ assert.equal(load().snapshot().queue.length,existing?0:1)
+ assert.equal(load().state(now+5000).players[0].score,existing?154:174)
+ assert.equal(load().restoreConfirmedJackpot(item,now+10000),undefined)
+ }
+})
 test('Trinca e presentes via EventSub',()=>{
  const received=[],win=e=>received.push(e),accept=listener(win)
  const send=(type,event)=>handleTwitchEvent({message_id:'evt'},{subscription:{type},event:{broadcaster_user_id:'42',...event}},accept,win,'42')

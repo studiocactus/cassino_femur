@@ -145,8 +145,17 @@ function setupAdmin(readOnly=false){
  return {msg:'Falha ao salvar, tentando novamente'}
  }
  }
+ let recoveryChecked=false
  setInterval(()=>{
- try{flushWins()}catch{report('Cassino','Falha ao salvar. Verifique o armazenamento do navegador.')}
+ try{
+ flushWins()
+ if(!recoveryChecked&&hosted&&channel?.connected&&account.recovery){
+ const game=openGame()
+ if(game.snapshot().queue.length)return
+ if(game.restoreConfirmedJackpot(account.recovery,Date.now()))report(account.recovery.name,'Trinca recuperada · D20 na fila')
+ recoveryChecked=true
+ }
+ }catch{report('Cassino','Falha ao salvar. Verifique o armazenamento do navegador.')}
  },3000)
  const identify=(login,badges)=>{
  const p=latest?.players.find(p=>p.name.toLowerCase()===login)

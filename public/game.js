@@ -335,7 +335,20 @@ function adjust(name,score,expected,now){
  db.players.sort((a,b)=>b.score-a.score)
  save()
 }
-return {play,save,command,adjust,identify,editParticipant,snapshot:()=>db,state(now){
+function restoreConfirmedJackpot(item,now){
+ if(!live||!item||db.month!==item.month||now<item.at||now>=item.until||db.receipts?.includes(item.receipt))return
+ tick(now)
+ const p=findPlayer(item.name)
+ if(!p||db.month!==item.month)return
+ const log=db.log||[]
+ // Apply only to the channel ledger that contains the preceding confirmed round.
+ if(!log.some(x=>x.type==='Dado'&&x.name.toLowerCase()===item.anchor&&x.value===item.anchorValue&&Math.abs(x.time-item.anchorTime)<180000))return
+ if([...log,...db.history,...db.queue].some(e=>findPlayer(e.name)===p&&(
+ (e.source?.startsWith('!cass')&&Math.abs((e.originalTime??e.start??e.time)-item.at)<180000)||
+ (e.type==='Ajuste'&&e.time>=item.at))))return
+ return play({name:p.name,mode:'Trinca',sub:true,receipt:item.receipt,originalTime:item.at},now)
+}
+return {play,save,command,adjust,identify,editParticipant,restoreConfirmedJackpot,snapshot:()=>db,state(now){
 tick(now)
 const e=db.queue[0]
 return {icons,players:db.players,history:db.history,month:db.month,pending:Math.max(0,db.queue.length-1),event:e&&{...e,age:now-e.start,value:e.total!=null?e.value:null}}

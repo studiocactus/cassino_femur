@@ -1,5 +1,6 @@
 function listener(win,command=()=>{},report=()=>{},identify=()=>{}){
  const pending=new Map(),seen=new Map(),bundles=new Map(),early=new Map(),completed=new Map()
+ const viewers=new Map()
  function settle(name,entry,reply,now){
  pending.delete(name)
  early.delete(name)
@@ -37,9 +38,15 @@ function listener(win,command=()=>{},report=()=>{},identify=()=>{}){
  if(!tags.id||seen.has(tags.id)||tags['source-room-id']&&tags['source-room-id']!==tags['room-id'])return
  const sender=m[2].toLowerCase(),body=m[3].replace(/[\u200B-\u200F\uFEFF]/g,'').trim()
  const badges=String(tags.badges||'').split(',').filter(x=>/^[a-z0-9_-]+\/[a-z0-9_-]+$/i.test(x))
+ const sub=tags.subscriber==='1'||/(^|,)(subscriber|founder)\//.test(tags.badges||'')
+ if(sender!=='streamelements'&&['0','1'].includes(tags.subscriber)){
+ viewers.delete(sender)
+ viewers.set(sender,{time:now,sub,badges})
+ if(viewers.size>5000)viewers.delete(viewers.keys().next().value)
+ }
  if(sender!=='streamelements'&&tags['user-id'])identify(sender,badges)
  if(Number(tags.bits)>50&&sender!=='ananonymouscheerer'&&sender!=='anonymouscheerer')win({name:sender,mode:'Bits',amount:Number(tags.bits),receipt:'bits:'+tags.id,badges},now)
- if(sender!=='streamelements'&&!/^!(cass$|transferir\s|pontos\s|numeros\s|sorte\s|azar\s|alvo\s)/i.test(body))return
+ if(sender!=='streamelements'&&!/^!(cass(?:\s|$)|transferir\s|pontos\s|numeros\s|sorte\s|azar\s|alvo\s)/i.test(body))return
  for(const map of [seen,pending,early,completed])for(const [k,v] of map)if(now-v.time>(map===early?15000:300000))map.delete(k)
  seen.set(tags.id,{time:now})
  if(sender!=='streamelements'){
@@ -51,14 +58,13 @@ function listener(win,command=()=>{},report=()=>{},identify=()=>{}){
  if(message)report(sender,message)
  return
  }
- const sub=tags.subscriber==='1'||/(^|,)(subscriber|founder)\//.test(tags.badges||'')
  if(/^!(sorte|azar)\s/i.test(body)){
  const result=command(sender,body,now,{sub})
  if(result)report(sender,result)
  return
  }
  if(!['0','1'].includes(tags.subscriber)&&!tags.badges)return
- if(body.toLowerCase()!=='!cass'){command(sender,body,now);return}
+ if(!/^!cass(?:\s|$)/i.test(body)){command(sender,body,now);return}
  report(sender,"!cass · "+(sub?"Sub":"Sem sub"))
  pending.set(sender,{time:now,sub,badges})
  if(early.has(sender))settle(sender,pending.get(sender),early.get(sender),now)
@@ -72,6 +78,12 @@ function listener(win,command=()=>{},report=()=>{},identify=()=>{}){
  const reply={id:tags.id,time:now,icons:hit.slice(2,5)}
  if(!entry){
  if(completed.has(name))return
+ const recent=viewers.get(name)
+ const confirmed=hit[5].match(/PARABÉNS\s+@(\w+)\s*!\s*Você conseguiu os 3\s+(\S+)\s+e ganhou o jackpot!/iu)
+ if(recent&&now-recent.time<=1800000&&confirmed?.[1].toLowerCase()===name&&reply.icons.every(x=>x===confirmed[2])){
+ settle(name,recent,reply,now)
+ return
+ }
  early.set(name,reply)
  report(name,reply.icons.join(' · ')+' · Aguardando !cass por 15 s')
  return
@@ -118,7 +130,7 @@ function startEvents(win,command,report,identify){
  // Both transports share Twitch message IDs. Only mirror casino chat, never paid events.
  const backup=connect(win,command,(_,text)=>report('Chat de apoio',text),null,null,identify,line=>{
  if(/;bits=|@bits=/.test(line))return
- if(/ PRIVMSG #femo0 :!cass\s*$/i.test(line)||/ :streamelements!\S+ PRIVMSG #femo0 :.*puxou a alavanca/i.test(line))accept(line)
+ if(/ PRIVMSG #femo0 :!cass(?:\s|$)/i.test(line)||/ :streamelements!\S+ PRIVMSG #femo0 :.*puxou a alavanca/i.test(line))accept(line)
  })
  let failures=0,active
  function start(url='wss://eventsub.wss.twitch.tv/ws',previous){
