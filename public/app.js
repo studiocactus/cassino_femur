@@ -42,6 +42,7 @@ for(const n of [4,6,8,10,12,20]){
 }
 let previous='',active,offset
 function render(s){
+ if(obs&&!params.has('previa'))s=withSourceTest(s)
  s.icons=s.icons.map(asset)
  if(['geral','resumo'].includes(obs))return broadcast(s)
  $('status').textContent=live?(s.connected?'●  Chat conectado · femo0':'○  Reconectando ao chat…'):local?'●  Simulação local':'●  Demo neste navegador'
@@ -56,7 +57,7 @@ function render(s){
  let log=$('activity')
  if(!log){
  log=document.createElement('article');log.id='activity'
- $('stage').after(log)
+ $('sources').after(log)
  }
  if(log.dataset.time!==String(s.activity[0]?.time)){
  log.dataset.time=String(s.activity[0]?.time)

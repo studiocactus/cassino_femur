@@ -38,7 +38,7 @@ function decoratePlayer(holder,p){
  const ids=login==='femo0'?['broadcaster/1',...(p.badges||[])]:p.badges||[]
  const entries=[...new Set(ids)].map(id=>badgeImages[id]).filter(Array.isArray)
  const photo=portraits.get(login)
- const example=!live||params.has('previa')
+ const example=!live||params.has('previa')||document.body.classList.contains('testing')
  if(!entries.length&&!example&&/^\w{1,25}$/.test(login)&&!portraits.has(login)){
  pendingPhotos.add(login)
  clearTimeout(photoTimer);photoTimer=setTimeout(fetchPhotos,40)
@@ -62,14 +62,15 @@ function broadcast(s){
  if(!full&&!strip)return
  const cycle=Math.max(60,Number(s.interval||params.get('intervalo'))||300)*1000
  const duration=Math.min(cycle-1000,Math.max(4000,Number(s.duration||params.get('duracao')||8)*1000))
- if(cycleKey!==cycle+':'+duration){
+ if(!s.simulation&&cycleKey!==cycle+':'+duration){
  started=Date.now();cycleKey=cycle+':'+duration;shown=-1
  }
  const elapsed=Date.now()-started
  if(full)$('broadcast').hidden=false
  if(strip){
+ if(!s.simulation&&resumeStrip){resumeStrip=false;shown=Math.floor(elapsed/cycle);$('broadcast').hidden=true}
  if(!s.players.length){$('broadcast').hidden=true;shown=-1;return}
- const index=Math.floor(elapsed/cycle)
+ const index=s.simulation||Math.floor(elapsed/cycle)
  if(index!==shown){
  shown=index
  const bar=$('broadcast')
@@ -79,7 +80,7 @@ function broadcast(s){
  }
  }
  const count=Math.max(1,Math.ceil((s.players.length-3)/12))
- const page=Math.floor(elapsed/10000)%count
+ const page=Math.floor((s.simulation?s.simAge:elapsed)/10000)%count
  const key=JSON.stringify([s.month,s.players,page])
  if(previous===key)return
  previous=key
@@ -99,3 +100,41 @@ function broadcast(s){
  if(full)$('others').replaceChildren(...s.players.slice(from,from+12).map((p,i)=>card(p,from+i)))
 }
 if(full||strip)document.querySelector('#brand img').src=asset('art/0.png')
+
+function clampDuration(value){return Math.min(45,Math.max(4,Number(value)||8))}
+function exampleState(start,age,sides,duration){
+ if(![4,6,8,10,12,20].includes(sides))sides=20
+ const players=['femo0','mod_exemplo','vip_exemplo','dados_da_sorte','joaodebarco','RRioki','ferrzoka','player_08','player_09','player_10','player_11','player_12','player_13','player_14','player_15','player_16','player_17'].map((name,i)=>({name,score:228-i*12,icon:i%5,badges:[['broadcaster/1'],['moderator/1'],['vip/1']][i]||[]}))
+ const value=1+Math.floor(start/13)%sides
+ const event=age<8500?{name:'player_08',sides,start,age,value:age>=3500?value:null,total:players[7].score+value,source:sides===20?'!cass • Sub':sides===10?'!cass • Sem sub':'LivePix • R$ '+sides}:null
+ return {simulation:'test-'+start,simAge:age,icons:[0,1,2,3,4].map(i=>'art/'+i+'.png'),players,month:new Date().toISOString().slice(0,7),history:[],interval:60,duration,event}
+}
+let lastTest=0,blockedTest=0,testTimer,resumeStrip=false,liveFrame
+function withSourceTest(state){
+ const t=state.test
+ const id=t?.id||t?.start
+ const length=obs==='alerta'?8500:obs==='resumo'?clampDuration(t?.duration)*1000:15000
+ if(obs==='alerta'&&state.event&&id)blockedTest=id
+ if(t?.target===obs&&id!==blockedTest&&t.age>=0&&t.age<length){
+ liveFrame=state
+ if(id!==lastTest){
+ lastTest=id
+ clearTimeout(testTimer)
+ document.body.classList.add('testing')
+ testTimer=setTimeout(()=>{endSourceTest();render({...liveFrame,test:null})},length-t.age)
+ }
+ return exampleState(id,t.age,t.sides,clampDuration(t.duration))
+ }
+ if(lastTest)endSourceTest()
+ return state
+}
+function endSourceTest(){
+ clearTimeout(testTimer)
+ blockedTest=lastTest;lastTest=0
+ document.body.classList.remove('testing')
+ if(strip){
+ const bar=$('broadcast')
+ bar.getAnimations().forEach(a=>a.cancel());bar.hidden=true
+ resumeStrip=true
+ }
+}

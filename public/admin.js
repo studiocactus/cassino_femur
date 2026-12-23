@@ -322,16 +322,18 @@ async function enter(){
  if(obs&&new URLSearchParams(location.search).has('previa')){
  document.body.classList.remove('locked')
  document.body.classList.add('preview')
- const example=createGame(()=>null,()=>{},(a,b)=>b?17:0)
- const now=Date.now()
- example.play({name:'player_08',sub:true,mode:'Trinca'},now)
- const examples=['femo0','mod_exemplo','vip_exemplo','dados_da_sorte','joaodebarco','RRioki','ferrzoka','player_08']
- example.snapshot().players.forEach((p,i)=>p.name=examples[i])
- example.snapshot().players[0].badges=['broadcaster/1']
- example.snapshot().players[1].badges=['moderator/1']
- example.snapshot().players[2].badges=['vip/1']
- const refresh=()=>render({...example.state(Date.now()),interval:60,duration:Math.min(45,Math.max(4,+new URLSearchParams(location.search).get('duracao')||8))})
- refresh();setInterval(refresh,250)
+ const start=Date.now()
+ const duration=clampDuration(params.get('duracao'))
+ const length=obs==='resumo'?duration*1000:obs==='alerta'?8500:15000
+ const refresh=()=>{
+ const elapsed=Date.now()-start
+ const cycle=Math.floor(elapsed/(length+2200))
+ const age=elapsed%(length+2200)
+ const data=exampleState(start+cycle*(length+2200),age,Number(params.get('dado')),duration)
+ document.body.classList.add('testing')
+ render(data)
+ }
+ refresh();setInterval(refresh,100)
  return
  }
  if(!hosted)return launchPanel()
@@ -400,6 +402,7 @@ function startPix(){
  }
  check()
 }
+let overlayTest=null,sendTestStatus
 function startSharing(){
  const note=document.createElement('p')
  $('admin').append(note)
@@ -408,13 +411,15 @@ function startSharing(){
  try{
  if(!owner||!latest)return
  const e=latest.queue[0]
- const data={...timing(),editable:true,ack,picks:latest.picks,log:latest.log||[],activity:activityFeed,month:latest.month,players:latest.players,history:latest.history,pending:Math.max(0,latest.queue.length-1),connected:!!channel?.connected,event:e&&{...e,value:e.total==null?null:e.value}}
+ if(overlayTest&&Date.now()-overlayTest.start>46000)overlayTest=null
+ const data={...timing(),test:overlayTest,editable:true,ack,picks:latest.picks,log:latest.log||[],activity:activityFeed,month:latest.month,players:latest.players,history:latest.history,pending:Math.max(0,latest.queue.length-1),connected:!!channel?.connected,event:e&&{...e,value:e.total==null?null:e.value}}
  const key=JSON.stringify(data)
  if(key===previousKey&&Date.now()-last<5000)return
- const r=await fetch('/api/auth?action=mirror',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,event:e&&{...data.event,age:Date.now()-e.start}}),signal:AbortSignal.timeout(8000)})
+ const r=await fetch('/api/auth?action=mirror',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,test:data.test&&{...data.test,age:Date.now()-data.test.start},event:e&&{...data.event,age:Date.now()-e.start}}),signal:AbortSignal.timeout(8000)})
  if(r.status===401)return location.replace('/?erro=sessao')
  if(!r.ok)throw Error()
  previousKey=key;last=Date.now()
+ if(sendTestStatus&&data.test===overlayTest){sendTestStatus();sendTestStatus=null}
  const {edit}=await r.json()
  if(edit&&edit.id!==ack?.id){
  try{
@@ -433,6 +438,7 @@ function startSharing(){
 function watchPanel(){
  const info=document.createElement('p')
  if(!obs){
+ setupSources(true)
  setupAdmin(true)
  $('admin').prepend(info)
  $('tag').textContent=account.role==='moderator'?'MODERAÇÃO   /   FEMO0':'ADMINISTRADOR   /   FEMO0'
@@ -453,7 +459,10 @@ function watchPanel(){
  data.icons=icons
  if(saved&&saved.event)data.event={...saved.event,age:now-saved.event.start}
  if(offline||!saved||now-data.at>45000){data.event=null;data.pending=0;data.editable=false}
- if(obs){render({...data,history:[]});return}
+ if(obs){
+ if(data.test)data.test={...data.test,age:now-data.test.start}
+ render({...data,history:[]});return
+ }
  latest=data
  render(data)
  renderAdmin(data)
@@ -507,12 +516,58 @@ const overlayAccess=new URLSearchParams(location.hash.slice(1)).get('fonte')
 function timing(){
  return {interval:60*(+localStorage.getItem('cass.minutes')||5),duration:+localStorage.getItem('cass.duration')||8}
 }
-function setupSources(){
+function setupSources(previewOnly=false){
  $('sources').hidden=false
  $('minutes').value=timing().interval/60
  $('duration').value=timing().duration
  const remote=hosted&&account?.overlay
  const note=$('linkNote')
+ const canSend=live&&!previewOnly&&(local||remote)
+ const controls=document.createElement('div')
+ controls.id='testControls'
+ controls.innerHTML='<label>Dado de teste <select id="sampleDie">'+[4,6,8,10,12,20].map(n=>'<option value="'+n+'" '+(n===20?'selected':'')+'>D'+n+'</option>').join('')+'</select></label><button id="stopTest" hidden>Encerrar teste no OBS</button>'
+ $('links').before(controls)
+ const hint=document.createElement('p')
+ hint.className='sourceHint'
+ hint.textContent='Simular abre a prévia aqui. Copiar teste cria uma fonte em repetição, sem pontuar.'+(canSend?' Testar no OBS aparece na fonte real da cena.':'')
+ controls.after(hint)
+ if(previewOnly){
+ $('sources').querySelector('h2').textContent='Simular overlays'
+ note.textContent='As simulações usam dados fictícios e não afetam a transmissão.'
+ $('minutes').parentElement.hidden=true
+ }
+ let stopTimer
+ async function send(target,label){
+ if(!canSend)return
+ if(target&&!confirm('Mostrar “'+label+'” na fonte real do OBS? Quem estiver assistindo à cena verá o teste. A classificação não será alterada.'))return
+ const test={target,sides:Number($('sampleDie').value),duration:timing().duration,start:Date.now()}
+ const sent=()=>{
+ note.textContent=target?'Teste enviado · '+label+'. Confira a fonte ativa no OBS.':'Teste encerrado.'
+ $('stopTest').hidden=!target
+ clearTimeout(stopTimer)
+ if(target)stopTimer=setTimeout(()=>$('stopTest').hidden=true,3000+(target==='alerta'?8500:target==='resumo'?test.duration*1000:15000))
+ }
+ try{
+ if(local){
+ const r=await fetch('/overlay-test',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(test)})
+ if(r.status===409)throw Error('Aguarde o fim da jogada real.')
+ if(!r.ok)throw Error('Não foi possível enviar o teste.')
+ sent()
+ }else{
+ if(!owner)throw Error('Envie pela aba principal do canal.')
+ if(target==='alerta'&&latest?.queue?.length)throw Error('Aguarde o fim da jogada real.')
+ overlayTest=target?test:null
+ note.textContent='Enviando teste para a fonte…'
+ if(!target)note.textContent='Encerrando teste…'
+ sendTestStatus=sent
+ }
+ }catch(err){note.textContent=err.message}
+ }
+ $('stopTest').onclick=()=>send(null)
+ async function copy(url,message){
+ try{await navigator.clipboard.writeText(url);note.textContent=message}
+ catch{prompt('Copie o endereço da fonte',url)}
+ }
  function update(){
  const links=$('links')
  links.replaceChildren()
@@ -527,13 +582,24 @@ function setupSources(){
  if(remote)url.hash='fonte='+account.overlay
  const line=document.createElement('div'),a=document.createElement('a'),button=document.createElement('button')
  a.href=url.href;a.target='_blank';a.rel='noopener noreferrer';a.textContent=label+' ↗'
- button.textContent='Copiar link'
- button.onclick=async()=>{
- try{await navigator.clipboard.writeText(url.href);note.textContent='Link copiado · '+label}
- catch{prompt('Copie o endereço da fonte',url.href)}
+ const testURL=()=>{
+ const u=new URL(location.pathname,location.href)
+ u.search=new URLSearchParams({obs:id,previa:'1',duracao:timing().duration,dado:$('sampleDie').value})
+ return u.href
  }
+ button.textContent='Copiar link'
+ button.hidden=previewOnly
+ button.onclick=()=>copy(url.href,'Link da fonte copiado · '+label)
+ const sample=document.createElement('button')
+ sample.textContent='Copiar teste'
+ sample.onclick=()=>copy(testURL(),'Link de teste copiado · '+label+'. Adicione como fonte de navegador separada no OBS.')
+ const trigger=document.createElement('button')
+ trigger.textContent='Testar no OBS'
+ trigger.hidden=!canSend
+ trigger.onclick=()=>send(id,label)
  const preview=document.createElement('button')
- preview.textContent='Prévia'
+ preview.textContent='Simular'
+ if(previewOnly)a.href=testURL()
  a.onclick=e=>{e.preventDefault();preview.click()}
  preview.onclick=()=>{
  const dialog=document.createElement('dialog')
@@ -542,19 +608,27 @@ function setupSources(){
  close.textContent='Fechar ×'
  close.onclick=()=>dialog.close()
  const title=document.createElement('strong')
- title.textContent=label+' · Exemplo'
+ title.textContent=label+' · '+(id==='ranking'?'460 × 900':'1920 × 1080')
  const frame=document.createElement('iframe')
  frame.title=label
- frame.src=location.pathname+'?obs='+id+'&previa&duracao='+timing().duration
+ frame.src=testURL()
  const replay=document.createElement('button')
  replay.textContent='Repetir'
  replay.onclick=()=>frame.src=frame.src
- dialog.append(title,close,replay,frame)
+ const open=document.createElement('a')
+ open.href=testURL();open.target='_blank';open.rel='noopener';open.textContent='Abrir em outra aba ↗'
+ const backdrop=document.createElement('button')
+ backdrop.textContent='Trocar fundo'
+ backdrop.onclick=()=>frame.classList.toggle('scene')
+ dialog.append(title,close,replay,backdrop,frame,open)
  document.body.append(dialog)
  dialog.onclose=()=>dialog.remove()
  dialog.showModal()
  }
- line.append(a,preview,button);links.append(line)
+ const actions=document.createElement('div')
+ actions.className='sourceActions'
+ actions.append(preview,sample,trigger)
+ line.append(a,button,actions);links.append(line)
  }
  }
  for(const id of ['minutes','duration'])$(id).onchange=()=>{

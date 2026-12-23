@@ -283,3 +283,43 @@ test('Administrador muda o nome exibido sem alterar login, badges ou pontos',asy
  restored.editParticipant({...patch,wasAlias:p.alias,alias:''},now,'mod')
  assert.equal(p.alias,undefined)
 })
+
+test('Simulação isolada, sem pontuação, com prioridade para jogadas reais',()=>{
+ const vm=require('node:vm'),fs=require('node:fs')
+ const classes=new Set()
+ const context={obs:'alerta',location:{search:'?obs=alerta'},URLSearchParams,document:{body:{classList:{add:k=>classes.add(k),remove:k=>classes.delete(k)}}},setTimeout:()=>0,clearTimeout:()=>{}}
+ vm.runInNewContext(fs.readFileSync('public/broadcast.js','utf8'),context)
+ const state={players:[{name:'Ana',score:12}],history:[],test:{start:1001,target:'alerta',age:200,sides:6}}
+ const test=context.withSourceTest(state)
+ assert.equal(test.event.sides,6)
+ assert.equal(test.event.value,null)
+ assert.equal(classes.has('testing'),true)
+ state.test.age=4100
+ assert.ok(context.withSourceTest(state).event.value>0)
+ assert.deepEqual(state.players,[{name:'Ana',score:12}])
+ assert.deepEqual(state.history,[])
+ state.event={name:'Ana',sides:20}
+ assert.equal(context.withSourceTest(state),state)
+ assert.equal(classes.has('testing'),false)
+ state.event=null
+ assert.equal(context.withSourceTest(state),state)
+ state.test={start:2002,target:'ranking',age:100}
+ assert.equal(context.withSourceTest(state),state)
+})
+test('Sinal de teste chega à fonte de leitura sem criar jogadas',async()=>{
+ const {mirror}=require('./lib/mirror.cjs'),cache=new Map()
+ const body={month:'2026-12',players:[],history:[],test:{start:123,age:250,target:'resumo',duration:7}}
+ const call=async(method,role)=>{
+ const response=res()
+ await mirror({method,body},response,{role},JSON.stringify,JSON.parse,cache)
+ return response.body
+ }
+ await call('POST','channel')
+ const {data}=await call('GET','overlay')
+ assert.equal(data.test.target,'resumo')
+ assert.equal(data.test.id,123)
+ assert.equal(data.event,null)
+ body.test=null
+ await call('POST','channel')
+ assert.equal((await call('GET','overlay')).data.test,null)
+})

@@ -155,3 +155,20 @@ dialog::backdrop{background:#040311cc}
 #participantEditor input[name=alias]{width:min(220px,55vw)}
 #people .rank{gap:8px}
 #people button{white-space:nowrap}
+
+#testControls,.sourceActions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#testControls{margin-top:15px;justify-content:space-between}
+#sampleDie{padding:8px 15px;background:#25223a;color:#f8f7ff;border:1px solid #51456e;border-radius:8px}
+.sourceHint{font-size:13px;line-height:1.55;color:#bbb5d4}
+#links .sourceActions{width:100%;border-top:1px solid #342d48;padding-top:10px;margin-top:4px}
+#links .sourceActions button{margin:0;flex:1;white-space:nowrap;padding:9px}
+#links .sourceActions button:first-child{background:#7540d7;border-color:#9869ff}
+#links .sourceActions button:last-child{color:#89f5e0}
+#previewDialog iframe.scene{background:#110e21 url(capa.png) center/cover}
+#previewDialog iframe{margin-bottom:12px;max-height:74vh}
+body.testing:after{content:"TESTE";position:fixed;z-index:100;top:2vh;right:2vw;padding:.35em .7em;border-radius:.4em;background:#201739ec;color:#ffe978;font:800 clamp(11px,1.05vw,24px) Onest,sans-serif;letter-spacing:.12em;pointer-events:none}
+
+#previewDialog{width:min(1100px,94vw,calc(124vh + 40px))}
+#previewDialog iframe{max-height:none}
+#previewDialog strong{display:inline-block}
+@media(max-width:650px){#previewDialog button{font-size:12px;padding:7px;margin:3px}#previewDialog strong{display:block;float:none;clear:both}}
