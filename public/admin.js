@@ -499,7 +499,8 @@ function startSharing(){
  if(!r.ok)throw Error()
  previousKey=key;last=Date.now()
  if(sendTestStatus&&data.test===overlayTest){sendTestStatus();sendTestStatus=null}
- const {edit}=await r.json()
+ const {edit,desk}=await r.json()
+ showDesk(desk)
  if(edit&&edit.id!==ack?.id){
  try{
  const game=openGame()
@@ -544,7 +545,7 @@ function watchPanel(){
  if(offline||!saved||now-data.at>45000){data.event=null;data.pending=0;data.editable=false}
  if(obs){
  if(data.test)data.test={...data.test,age:now-data.test.start}
- render({...data,history:[]});return
+ render({...data,cue:offline?null:data.cue,cueNow:now,history:[]});return
  }
  latest=data
  render(data)
@@ -578,10 +579,12 @@ function watchPanel(){
  loading=true
  clearTimeout(refreshTimer)
  try{
- const r=await fetch('/api/auth?action='+(overlayAccess?'overlay':'mirror'),{headers:overlayAccess?{'X-Overlay':overlayAccess}:{},cache:'no-store',signal:AbortSignal.timeout(8000)})
+ const r=await fetch('/api/auth?action='+(overlayAccess?'overlay':'mirror')+(obs==='resumo'?'&source=resumo':''),{headers:overlayAccess?{'X-Overlay':overlayAccess}:{},cache:'no-store',signal:AbortSignal.timeout(8000)})
  if(r.status===401&&!obs)return location.replace('/?erro=sessao')
  if(!r.ok)throw Error()
- const {data,now}=await r.json()
+ const {data,now,desk}=await r.json()
+ if(!obs)showDesk(desk)
+ if(data&&obs==='resumo')data.cueNow=now
  if(data&&(!lastSeen||data.at>=lastSeen.at))lastSeen=data
  if(!obs&&pendingEdit){
  if(data?.ack?.id===pendingEdit.id){
@@ -596,7 +599,7 @@ function watchPanel(){
  }catch{display(lastSeen,Date.now(),true)}
  finally{
  loading=false
- refreshTimer=setTimeout(refresh,obs==='alerta'?850:!obs&&document.hidden?5000:1500)
+ refreshTimer=setTimeout(refresh,obs==='alerta'||obs==='resumo'?850:!obs&&document.hidden?5000:1500)
  }
  }
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()})
@@ -607,6 +610,49 @@ function watchPanel(){
 const overlayAccess=new URLSearchParams(location.hash.slice(1)).get('fonte')
 function timing(){
  return {interval:60*(+localStorage.getItem('cass.minutes')||5),duration:+localStorage.getItem('cass.duration')||8}
+}
+const programNames={resumo:'Top 3',geral:'Classificação geral',ranking:'Ranking lateral'}
+let deskTime=0,deskTimer
+function showDesk(state){
+ if(!$('deskState')||!state||state.now<deskTime)return
+ deskTime=state.now
+ clearTimeout(deskTimer)
+ const cue=state.cue
+ const label=$('deskState')
+ label.textContent=!state.ready?'Fonte sem sinal':!cue?'Fonte conectada':
+ state.received!==cue.start?'Aguardando a fonte…':cue.target==='stop'?'Saída recebida':
+ 'Fonte recebeu · '+programNames[cue.target]+' · '+Math.max(0,Math.ceil((cue.until-state.now)/1000))+' s'
+ label.classList.toggle('offline',!state.ready)
+ deskTimer=setTimeout(()=>{label.textContent='Sem atualização da fonte';label.classList.add('offline')},15000)
+}
+function setupDesk(){
+ const box=document.createElement('div')
+ box.id='desk'
+ box.innerHTML='<div class="heading"><h2>Controle ao vivo</h2><span id="deskState">Consultando fonte…</span></div><p>Use a fonte Top 3 periódico em 1920 × 1080. Atualize essa fonte uma vez no OBS. Os botões abaixo exibem o placar real.</p><div class="row"><label>Exibir por <select id="cueTime"><option>8</option><option selected>15</option><option>30</option><option>60</option></select> s</label></div><p id="cueNote" role="status"></p>'
+ $('sources').prepend(box)
+ const row=box.querySelector('.row')
+ for(const [target,title] of Object.entries({...programNames,stop:'Retirar da tela'})){
+ const button=document.createElement('button')
+ button.textContent=title
+ button.dataset.target=target
+ button.onclick=async()=>{
+ const duration=Number($('cueTime').value)
+ const note=$('cueNote')
+ if(target!=='stop'&&!confirm('Exibir '+title+' na live por '+duration+' segundos com a classificação real?'))return
+ row.querySelectorAll('button').forEach(b=>b.disabled=true)
+ note.textContent='Enviando…'
+ try{
+ const r=await fetch('/api/auth?action=direct',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({target,duration}),signal:AbortSignal.timeout(8000)})
+ const data=await r.json()
+ if(!r.ok)throw Error(data.error||'Verifique seu acesso e a conexão do canal.')
+ deskTime=data.now
+ $('deskState').textContent='Aguardando a fonte…'
+ note.textContent=target==='stop'?'Saída solicitada. O ciclo automático será mantido.':title+' solicitado por '+duration+' s. Confira a cena ativa.'
+ }catch(err){note.textContent=err.message}
+ finally{row.querySelectorAll('button').forEach(b=>b.disabled=false)}
+ }
+ row.append(button)
+ }
 }
 function setupSources(previewOnly=false){
  $('sources').hidden=false
@@ -625,9 +671,10 @@ function setupSources(previewOnly=false){
  controls.after(hint)
  if(previewOnly){
  $('sources').querySelector('h2').textContent='Simular overlays'
- note.textContent='Simular usa dados fictícios. Somente o botão de envio ao vivo aciona o OBS.'
+ note.textContent='Simular usa dados fictícios. O Controle ao vivo usa o ranking do canal.'
  $('minutes').parentElement.hidden=true
  }
+ if(live&&hosted&&account)setupDesk()
  let stopTimer
  async function send(target,label){
  if(!canSend)return

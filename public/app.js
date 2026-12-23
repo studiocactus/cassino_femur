@@ -42,9 +42,10 @@ for(const n of [4,6,8,10,12,20]){
 }
 let previous='',active,offset
 function render(s){
- if(obs&&!params.has('previa'))s=withSourceTest(s)
+ if(obs==='resumo'&&!params.has('previa')&&routeProgram(s))return
+ if(obs&&!params.has('previa')&&!programId)s=withSourceTest(s)
  s.icons=s.icons.map(asset)
- if(['geral','resumo'].includes(obs))return broadcast(s)
+ if(full||strip)return broadcast(s)
  $('status').textContent=live?(s.connected?'●  Chat conectado · femo0':'○  Reconectando ao chat…'):local?'●  Simulação local':'●  Demo neste navegador'
  $('queue').textContent=s.pending?s.pending+' na fila':''
  if(live&&s.pix){

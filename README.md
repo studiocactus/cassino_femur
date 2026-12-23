@@ -76,3 +76,9 @@ Use Acesso do administrador com a Twitch Thenees. O acesso usa apenas identifica
 Simular abre a animação no painel, com repetição e troca de fundo. Copiar teste gera um link público com dados fictícios para uma fonte separada. A indicação TESTE permanece nessa fonte. Escolha o dado antes de copiar. Use 1920 × 1080 para as cenas horizontais e 460 × 900 para a lateral.
 
 Copiar link é o endereço de produção. No painel principal do canal ou no servidor local, Testar no OBS envia uma demonstração única para todas as fontes reais daquele tipo. Ela pode aparecer na transmissão. Confirme apenas na cena desejada. Recarregue as fontes antigas uma vez. A imagem volta ao normal ao terminar ou ao usar Encerrar teste no OBS. O dado real tem prioridade. Não há lançamento no histórico ou alteração de pontos.
+
+## Controle de classificação ao vivo
+
+Na Vercel, o canal copia em Overlays o link privado de Top 3 periódico para uma fonte de navegador de 1920 × 1080. Atualize a fonte no OBS uma vez após instalar esta versão. Mantenha o painel principal conectado e a fonte visível na cena. O link de prévia usa dados de exemplo.
+
+Em Overlays → Controle ao vivo, canal, administrador e moderação podem selecionar 8, 15, 30 ou 60 segundos e confirmar Top 3, Classificação geral ou Ranking lateral. Retirar da tela encerra a exibição manual. O ciclo periódico continua depois. A fonte sinaliza o recebimento do comando, sem confirmar se o OBS está transmitindo a cena. Durante uma rodada a exibição manual fica oculta. Não há mudança nos pontos.

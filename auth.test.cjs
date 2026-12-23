@@ -408,3 +408,29 @@ test('Top 3 administrativo por oito segundos sem alteração de saldo',async()=>
  assert.equal((await run('admin','GET')).body.top3Received,sent.body.start)
  assert.equal((await run('admin','POST','top3')).code,409)
 })
+
+test('Controle ao vivo exige fonte, respeita rodada e compartilha placar real',async()=>{
+ const {mirror}=require('./lib/mirror.cjs'),cache=new Map()
+ const run=async(role,method,action,body={},source)=>{
+ const r=res()
+ await mirror({method,query:{action,source},body},r,{role},JSON.stringify,JSON.parse,cache)
+ return r
+ }
+ const board={month:'2026-12',connected:true,players:[{name:'ana',score:54}],history:[]}
+ const cue={target:'geral',duration:30}
+ const source=()=>run('overlay','GET','overlay',{},'resumo')
+ await run('channel','POST','mirror',board)
+ assert.equal((await run('admin','POST','direct',cue)).code,409)
+ await source()
+ assert.equal((await run('overlay','POST','direct',cue)).code,403)
+ assert.equal((await run('moderator','POST','direct',{...cue,target:'alerta'})).code,400)
+ const sent=await run('moderator','POST','direct',cue)
+ assert.equal((await source()).body.data.cue.target,'geral')
+ assert.equal((await run('admin','GET','mirror')).body.desk.received,sent.body.cue.start)
+ await run('channel','POST','mirror',{...board,players:[{name:'ana',score:59}]})
+ assert.equal((await source()).body.data.players[0].score,59)
+ await run('channel','POST','mirror',{...board,pending:1})
+ assert.equal((await run('admin','POST','direct',cue)).code,409)
+ await run('admin','POST','direct',{...cue,target:'stop'})
+ assert.equal((await source()).body.data.cue.target,'stop')
+})

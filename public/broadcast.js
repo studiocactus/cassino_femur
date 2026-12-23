@@ -1,6 +1,47 @@
 let badgeImages={}
 const params=new URLSearchParams(location.search)
-const full=obs==='geral',strip=obs==='resumo'
+let full=obs==='geral',strip=obs==='resumo'
+let programId=0,programTimer
+function clearProgram(){
+ clearTimeout(programTimer)
+ programId=0
+ document.body.classList.remove('geral','ranking','sideProgram')
+ document.body.classList.add('resumo')
+ full=false;strip=true
+ const bar=$('broadcast')
+ bar.getAnimations().forEach(a=>a.cancel())
+ bar.hidden=true
+ resumeStrip=true
+ previous=''
+}
+function routeProgram(s){
+ const cue=s.cue
+ const remaining=cue?.until-s.cueNow
+ if(!cue||remaining<=0||!Number.isFinite(remaining)){
+ if(programId)clearProgram()
+ return false
+ }
+ if(s.event||cue.target==='stop'||s.cueNow-s.at>45000){
+ clearProgram()
+ return true
+ }
+ if(programId!==cue.start){
+ if(lastTest)endSourceTest()
+ clearProgram()
+ programId=cue.start
+ programTimer=setTimeout(clearProgram,remaining)
+ full=cue.target==='geral'
+ strip=cue.target==='resumo'
+ document.body.classList.remove('resumo')
+ document.body.classList.add(cue.target)
+ if(cue.target==='ranking')document.body.classList.add('sideProgram')
+ }
+ if(full||strip){
+ broadcast({...s,simulation:'program-'+programId,simAge:s.cueNow-cue.start,duration:cue.duration})
+ return true
+ }
+ return false
+}
 let started=0,cycleKey,shown=-1
 if(full||strip){
  document.body.classList.add(obs)

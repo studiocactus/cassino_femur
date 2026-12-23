@@ -191,3 +191,13 @@ section:has(#dashboardNav)>[hidden]{display:none!important}
 aside .heading:has(#rankingSync){flex-wrap:wrap;gap:6px 12px;justify-content:space-between}
 #rankingSync{font:600 12px Onest,sans-serif;color:#75f7dd;font-variant-numeric:tabular-nums}
 #rankingSync.warning{color:#ffca79}
+#desk{padding:16px;border-radius:14px;background:#211c36;border:1px solid #514175;margin-bottom:24px}
+#desk .heading,#desk .row{flex-wrap:wrap;gap:10px}
+#deskState{margin-left:auto;font-size:13px;color:#75f7dd}
+#deskState.offline{color:#ffd488}
+#desk p{font-size:14px;color:#d0c8e6;line-height:1.5}
+#desk button{background:#6532c3;border:1px solid #975bfd}
+#desk button:hover{background:#8048ec}
+#desk button[data-target=stop]{background:#441d32;color:#ffc2cf;border-color:#ab506f}
+#desk button:disabled{opacity:.6}
+body.sideProgram #board{margin:3vh 3vw 0 auto;max-width:min(420px,34vw);zoom:min(1,calc(100vh / 920px))}
