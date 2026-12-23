@@ -1,8 +1,19 @@
 const knownLogins=new Map([['vau','wallbavaria'],['joão de barco','joaodebarco'],['ferrrrzoka','ferrzoka'],['riokão','RRioki']])
+// Apply legacy scoreboard labels only to the original opening balance.
+const openingLogins=new Map([
+ ['bluezin','WeirdBlueBox'],['blackzera','blakk_08'],
+ ['guay','guay_16'],['gatããão','Gatomiopia'],['syvam','Syvam_'],['patonyyy','SouPatony'],
+ ['paula','paulatani'],['didiiii','didizitas'],['ruivão','ruivowrs'],['cidaaaaa','garotaacida'],['trebitz','trebitz']
+])
 function playerLogin(name){
  return knownLogins.get(name.toLowerCase())||name
 }
 function mergePlayers(db,aliases=knownLogins){
+ if(aliases===knownLogins&&Array.isArray(db.opening)&&!db.loginsMigrated){
+ const labels=new Set(db.opening.map(p=>p.name.toLowerCase()))
+ aliases=new Map([...knownLogins,...[...openingLogins].filter(([key])=>labels.has(key))])
+ db.loginsMigrated=true
+ }
  const rename=name=>aliases.get(name.toLowerCase())||name
  for(const list of [db.players,db.opening]){
  if(!Array.isArray(list))continue
@@ -97,6 +108,10 @@ function editParticipant(change,now,actor){
  }
  if(!p&&score===null&&!change.numbers)throw Error('Sem alteração.')
  if(change.login&&(!p||!/^\w{1,25}$/.test(change.login)||!/^\d+$/.test(change.twitchId)))throw Error('Login inválido.')
+ if(change.login){
+ const other=db.players.find(x=>x!==p&&x.name.toLowerCase()===change.login)
+ if((other?.score??null)!==(change.mergeScore??null))throw Error('O saldo de destino mudou. Confira os dados antes de unir contas.')
+ }
  const log=db.log??=[]
  if(score!=null&&score!==p?.score){
  if(p)p.score=score
@@ -117,7 +132,7 @@ function editParticipant(change,now,actor){
  mergePlayers(db,new Map([[before.toLowerCase(),change.login]]))
  const linked=findPlayer(change.login)
  linked.login=change.login;linked.twitchId=change.twitchId
- log.push({time:now,name:linked.name,type:'Login',source:'Vínculo de '+before,score:linked.score,actor})
+ log.push({time:now,name:linked.name,type:'Login',source:'Vínculo de '+before,score:linked.score,actor,editId:id})
  }
  save()
 }
@@ -247,7 +262,12 @@ function play({name,sub,mode,amount,receipt,badges,flash=false},now){
  }
  const sides=mode==='LivePix'?amount:paid||sub?20:10
  const pick=!paid?db.picks?.[participantKey(name)]:undefined
- db.queue.push({name,badges,icons,sides,pick,flash,value:r(1,sides+1),source:({Subs:amount+(amount===1?' sub presenteado':' subs presenteados'),Sub:'Inscrição',Resub:'Renovação',Bits:amount+' Bits',LivePix:'LivePix • R$ '+amount})[mode]||(sub?'!cass • Sub':'!cass • Sem sub'),start:Math.max(now,(db.queue.at(-1)?.start||0)+8700)})
+ const rolls=mode==='Subs'?amount:1
+ for(let i=1;i<=rolls;i++){
+ const source=({Subs:rolls===1?'1 sub presenteado':'Sub presenteado '+i+'/'+rolls,Sub:'Inscrição',Resub:'Renovação',Bits:amount+' Bits',LivePix:'LivePix • R$ '+amount})[mode]||(sub?'!cass • Sub':'!cass • Sem sub')
+ const start=Math.max(now,(db.queue.at(-1)?.start||0)+8700)
+ db.queue.push({name,badges,icons,sides,pick,flash,value:r(1,sides+1),source,start})
+ }
  save();return {icons:paid?null:icons,msg:db.queue.length>1?'Na fila • posição '+db.queue.length:'Rodada iniciada'}
 }
 

@@ -217,3 +217,42 @@ test('Uma inscrição, renovação, presente único e Bits acima de 50 valem D20
  reader('@id=chat;user-id=123;badges=vip/1,subscriber/12 :teste!u@host PRIVMSG #femo0 :oi',now+51000)
  assert.deepEqual(g.snapshot().players[0].badges,['vip/1','subscriber/12'])
 })
+
+test('Cada sub presenteado sorteia um D20 e a repetição não duplica o pacote',()=>{
+ let value=0,raw
+ const game=require('./public/game.js')(()=>null,s=>raw=s,(a,b)=>b?++value:0,true)
+ const now=Date.now()
+ const gift=()=>handleTwitchEvent({message_id:'gift-pack'},{subscription:{type:'channel.subscription.gift'},event:{user_login:'gifts',total:4,broadcaster_user_id:'42'}},()=>{},e=>game.play(e,now),'42')
+ gift();gift()
+ const queue=JSON.parse(raw).queue
+ assert.deepEqual(queue.map(e=>[e.name,e.sides,e.value]),[1,2,3,4].map(n=>['gifts',20,n]))
+ assert.equal(game.state(now+40000).players[0].score,10)
+})
+test('Vínculo por moderador preserva escolhas e a migração não desfaz a correção',async()=>{
+ const create=require('./public/game.js'),{mirror}=require('./lib/mirror.cjs')
+ const cache=new Map()
+ const g=create(()=>null,()=>{},()=>0,true),t=Date.now()
+ const data=g.snapshot()
+ data.players=[{name:'Guay',score:77,icon:0}]
+ data.opening=structuredClone(data.players)
+ data.picks={'@guay':{luck:1,bad:2}}
+ create.mergePlayers(data)
+ assert.equal(data.players[0].name,'guay_16')
+ const call=async(role,action,body)=>{
+ const response=res()
+ await mirror({method:'POST',query:{action},body},response,{role,login:'mod'},JSON.stringify,JSON.parse,cache)
+ return response
+ }
+ const share=()=>call('channel','mirror',{...data,editable:true})
+ await share()
+ const patch={month:data.month,name:'guay_16',expected:77,score:77,login:'novologin',twitchId:'42'}
+ assert.equal((await call('admin','edit',patch)).code,403)
+ assert.ok((await call('moderator','edit',patch)).body.id)
+ const edit=(await share()).body.edit
+ g.editParticipant(edit,t,edit.actor)
+ create.mergePlayers(data)
+ assert.equal(data.players[0].name,'novologin')
+ assert.equal(data.players[0].score,77)
+ assert.equal(data.picks['@novologin'].bad,2)
+ assert.equal(data.log.at(-1).actor,'mod')
+})

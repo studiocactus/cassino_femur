@@ -85,11 +85,14 @@ for(const amount of [4,6,8,10,12,20]){
  giftLine(line,t)
  giftLine(line.replace('submysterygift','subgift;msg-param-community-gift-id=package').replace('id=g','id=i'),t)
  assert.equal(giftGame.state(t).event.sides,20)
- assert.equal(giftGame.state(t).pending,0)
+ assert.equal(giftGame.state(t).pending,amount-1)
+ t+=amount*8700
+ giftGame.state(t)
 }
-assert.equal(giftGame.state(t+9000).players[0].score,120)
+assert.equal(giftGame.state(t+9000).players[0].score,1200)
 giftLine('@id=x;login=viewer;msg-id=submysterygift;msg-param-mass-gift-count=5 :tmi.twitch.tv USERNOTICE #femo0',t+10000)
 assert.equal(giftGame.state(t+10000).event.sides,20)
+assert.equal(giftGame.state(t+10000).pending,4)
 const webGame=create(()=>null,()=>{},(a,b)=>b?b-1:0,true)
 webGame.adjust('teste',45,null,t)
 assert.throws(()=>webGame.adjust('teste',20,44,t))

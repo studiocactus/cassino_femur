@@ -132,3 +132,5 @@ dialog::backdrop{background:#040311cc}
 .official:empty{display:none}
 #broadcast .official img{width:1.4vw;height:1.4vw;object-fit:contain}
 #period,.signature{text-transform:none}
+
+#participantEditor input[name=login]{width:min(220px,55vw)}

@@ -148,8 +148,17 @@ function editPlayer(p,pick){
  dialog.innerHTML='<form><h2></h2><label>Login Twitch<input name="login" maxlength="25" placeholder="@login"></label><label>Pontos<input name="score" type="number" min="0" step="any" max="1000000000"></label><label>Sorte<input name="luck" type="number" min="1" max="20"></label><label>Azar<input name="bad" type="number" min="1" max="20"></label><p role="status"></p><div class="row"><button type="button">Cancelar</button><button type="submit">Salvar</button></div></form>'
  const form=dialog.firstChild,fields=form.elements,msg=form.querySelector('p'),month=latest.month
  form.querySelector('h2').textContent=p.name
- fields.login.parentElement.hidden=remote||p.score==null
- fields.login.value=p.login||''
+ fields.login.parentElement.hidden=account?.role==='admin'||p.score==null
+ const currentLogin=p.login||(/^\w{1,25}$/.test(p.name)?p.name.toLowerCase():'')
+ fields.login.value=currentLogin
+ const suggestions=document.createElement('datalist')
+ suggestions.id='twitchLogins'
+ for(const login of ['victoria_na_derrota_','ahhTendeu']){
+ if(!latest.players.some(row=>row.name.toLowerCase()===login.toLowerCase()))suggestions.append(new Option(login,login))
+ }
+ fields.login.setAttribute('list',suggestions.id)
+ fields.login.onfocus=()=>fields.login.select()
+ form.append(suggestions)
  fields.score.value=p.score??''
  fields.score.required=p.score!=null
  fields.luck.value=pick.luck??''
@@ -165,13 +174,13 @@ function editPlayer(p,pick){
  const wasLuck=pick.luck??null,wasBad=pick.bad??null
  const numbers=account?.role!=='admin'&&(luck!==wasLuck||bad!==wasBad)
  if(numbers&&luck!=null&&luck===bad){msg.textContent='Sorte e azar precisam ser diferentes.';return}
- const login=remote?'':fields.login.value.trim().toLowerCase().replace(/^@/,'')
- if(score===p.score&&!numbers&&(!login||login===p.login))return dialog.close()
+ const login=fields.login.parentElement.hidden?'':fields.login.value.trim().toLowerCase().replace(/^@/,'')
+ if(score===p.score&&!numbers&&(!login||login===currentLogin))return dialog.close()
  const change={name:p.name,month,expected:p.score,score,numbers,luck,bad,wasLuck,wasBad}
  const submit=form.querySelector('[type=submit]')
  submit.disabled=true
  try{
- if(login&&login!==p.login){
+ if(login&&login!==currentLogin){
  if(!/^\w{1,25}$/.test(login))throw Error('Confira o login da Twitch.')
  msg.textContent='Consultando a Twitch…'
  const response=await fetch('https://cassinofemur.vercel.app/api/profile?login='+encodeURIComponent(login))
@@ -180,7 +189,7 @@ function editPlayer(p,pick){
  if(profile.login!==login)throw Error('A conta não corresponde ao login.')
  const duplicate=latest.players.find(other=>other.name.toLowerCase()===login&&other.name!==p.name)
  if(!confirm('Vincular '+p.name+' a @'+login+'?'+(duplicate?' Os saldos serão somados.':''))){submit.disabled=false;msg.textContent='Vínculo cancelado.';return}
- change.login=login;change.twitchId=profile.id
+ change.login=login;change.twitchId=profile.id;change.mergeScore=duplicate?.score??null
  }
  if(remote||local){
  if(remote&&pendingEdit)throw Error('Aguarde a confirmação do último ajuste.')
